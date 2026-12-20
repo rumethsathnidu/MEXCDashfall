@@ -25,6 +25,11 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
     elements[id]={getContext:()=>graphics,setAttribute:noop,addEventListener:noop,
       classList:{add:noop,remove:noop},parentElement:{addEventListener:noop}};
   }
+  const music=Object.assign(elements.music,{
+    paused:true,plays:0,
+    play(){this.paused=false;this.plays++;return Promise.resolve()},
+    pause(){this.paused=true}
+  });
   const document={title:get('index.html').match(/<title>([^<]+)<\/title>/)[1],
     getElementById:id=>elements[id],addEventListener:noop,body:{clientHeight:790},
     documentElement:{style:{setProperty:noop}}};
@@ -69,17 +74,22 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
     for(let t=0;t<3200;t+=50)frame(i*3300+t+1);
     elements.nextFoe.onclick();
   }
+  assert.equal(music.plays,0);
   elements.home.onclick();elements.play.onclick();
+  assert.equal(music.paused,false);
   assert.deepEqual([resumes,samples,notes],[1,1,2]);
   context.state='interrupted';
   handlers.touchend();
   assert.equal(resumes,2);
+  assert.equal(music.plays,1);
   elements.sound.onclick();
+  assert.equal(music.paused,true);
   context.state='suspended';
   handlers.touchend();
   assert.equal(resumes,2);
   elements.sound.onclick();
   assert.deepEqual([resumes,samples,notes],[3,3,3]);
+  assert.equal(music.paused,false);
   elements.jump.onpointerdown({pointerId:1,preventDefault:noop});
   frame(10);frame(75);
   assert(calls.includes('light'));
@@ -87,8 +97,10 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   frame(140);
   assert.equal(calls.filter(c=>c==='light').length,2);
   handlers.deactivated();
+  assert.equal(music.paused,true);
   assert.equal(elements.heading.textContent,'Paused');
   elements.action.onclick();
+  assert.equal(music.paused,false);
   handlers.back();
   assert.equal(elements.heading.textContent,'Paused');
   handlers.back();
@@ -96,6 +108,7 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   elements.play.onclick();
   for(let t=100;t<18000;t+=50)frame(t);
   assert.equal(elements.heading.textContent,'Game over');
+  assert.equal(music.paused,true);
   elements.action.onclick();
   assert.equal(elements.coins.textContent,'0');
   assert.equal(elements.distance.textContent,'0 m');

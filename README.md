@@ -18,6 +18,7 @@ Open **MEXC-Dashfall.html** in a desktop browser and press **Play**. If you only
 - Jump through a block from below and land on top. The first row of blocks holds a blue heart. Look for the cyan mark under Mr Vik's feet to see when you still have a second jump. Landing on a platform or the ground resets both jumps.
 - Each coin adds 1 point. Defeating an enemy with a punch adds 5 coins, even in midair. Deflecting a projectile earns no coins.
 - Start each run with three blue hearts. Each hit costs one heart, followed by 1.45 seconds of protection while Mr Vik flashes. At zero hearts the run ends.
+- The soundtrack loops during runs and pauses when you pause, switch apps or finish. The speaker button controls both music and effects.
 - The best distance and sound preference stay in the browser or Telegram webview when local storage is available. Coins reset every run. They are game points with no cash value. The standalone edition never sends scores or account details.
 
 ### Pickups
@@ -103,6 +104,7 @@ node tools/offline.cjs
 | functions/api/ranks.js | Shared handler for authentication, run tickets and rankings |
 | migrations/0001_rankings.sql | D1 players, scores and ranking indexes |
 | public/game.js | Canvas renderer, input, Telegram controls, particles and synthesized sound |
+| public/assets/background-music.mp3 | Looping gameplay music, embedded in the offline edition |
 | public/assets/day.png and night.png | Matching 2304 × 256 routes, in three 768-pixel stretches |
 | public/assets/vik.png | 64 × 64 frames, four columns of idle, walk, run, jump and punch |
 | public/assets/enemies.png | Four 64 × 64 idle frames per row for cobra, slime, flower, boar, frog, mushroom, wisp, ember and snail |

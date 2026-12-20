@@ -33,13 +33,13 @@
     <div id="title" hidden>
       <canvas id="logo" width="414" height="48" role="img" aria-label="MEXC Dashfall"></canvas>
       <button id="play" class="gold"><svg viewBox="0 0 16 16"><path d="M2 1h3v2h3v2h3v2h3v3h-3v2H8v2H5v1H2z"/></svg><canvas id="playLabel" width="52" height="14" aria-label="Play"></canvas></button>
-      <div class="records"><span id="best"></span><button id="ranks" class="back" hidden>🏆 Leaderboard</button></div>
+      <div class="records"><span id="best"></span><button id="ranks" hidden>🏆 Leaderboard</button></div>
     </div>
     <div id="cover" hidden>
       <article role="dialog" aria-labelledby="heading">
         <h1 id="heading"></h1>
         <div id="summary"></div>
-        <button id="results" class="back" hidden>🏆 Leaderboard</button>
+        <button id="results" hidden>🏆 Leaderboard</button>
         <div id="tips">
           <p><b>Jump</b> onto blocks. Tap again in the air to double-jump or shake off slime.</p>
           <p><b>Punch</b> for <strong>+5 coins</strong> per enemy. Watch for the red warning before an attack.</p>
@@ -74,6 +74,7 @@
     </button>
   </footer>
 </main>
+<audio id="music" src="assets/background-music.mp3" loop preload="none"></audio>
 <script src="engine.js"></script>
 <dialog id="board" aria-labelledby="boardTitle">
   <div class="boardHead"><h1 id="boardTitle">Leaderboard</h1><button class="back" id="closeBoard" aria-label="Close leaderboard">✕</button></div>

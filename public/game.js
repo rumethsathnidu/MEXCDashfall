@@ -25,6 +25,16 @@ function haptic(style) {
   if (!isMini) return;
   try { if (telegram.isVersionAtLeast('6.1')) telegram.HapticFeedback.impactOccurred(style); } catch {}
 }
+const music=$('music');
+music.volume=.24;
+function syncMusic(){
+  if(!sound || mode!=='running' || document.hidden){
+    music.pause();
+  }else if(music.paused){
+    // A touchend can retry playback if WebKit blocked the initial pointerdown.
+    music.play().catch(()=>{});
+  }
+}
 function unlock() {
   if (!sound) return;
   try {
@@ -33,6 +43,13 @@ function unlock() {
       const session=window.navigator?.audioSession;
       try { if(session) session.type='playback'; } catch {}
       audio=new (window.AudioContext || window.webkitAudioContext)();
+      // Some mobile browsers leave media volume fixed at full scale.
+      if(music.volume===1 && audio.createMediaElementSource){
+        const level=audio.createGain();
+        level.gain.value=.24;
+        level.connect(audio.destination);
+        audio.createMediaElementSource(music).connect(level);
+      }
     }
     if (audio.state!=='running') audio.resume().catch(()=>{});
     // Start a silent sample inside the gesture, before the next animation frame.
@@ -506,7 +523,7 @@ function clearKeys(){
 }
 function setMode(next) {
   if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();
-  clearKeys();mode=next;
+  clearKeys();mode=next;syncMusic();
   const title=next==='title',help=next==='help',over=next==='over',panel=help||over||next==='paused';
   ranks?.mode(next);
   $('title').hidden=!title;
@@ -600,12 +617,13 @@ $('home').onclick=home;
 $('sound').onclick=()=>{
   sound=!sound;soundButton();save('audio',sound?'on':'off');
   if(sound){unlock();note(659,880,.18)}
+  syncMusic();
 };
 function suspend(){clearKeys();if(mode==='running')setMode('paused')}
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 // Touch pointerdown can precede WebKit's user activation.
-window.addEventListener('touchend',unlock,{capture:true,passive:true});
+window.addEventListener('touchend',()=>{unlock();syncMusic()},{capture:true,passive:true});
 window.addEventListener('resize',resize);
 if(window.ResizeObserver) new ResizeObserver(resize).observe(screen.parentElement);
 function tick(now) {

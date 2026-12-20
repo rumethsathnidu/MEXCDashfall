@@ -5,6 +5,7 @@ const read=f=>fs.readFileSync(path.join(root,'public',f),'utf8');
 const png=n=>'data:image/png;base64,'+fs.readFileSync(path.join(root,'public','assets',n+'.png')).toString('base64');
 const data=Object.fromEntries(['day','night','vik','items','enemies','strikes','boosts'].map(n=>[n,png(n)]));
 const html=read('index.html')
+ .replace('assets/background-music.mp3',()=> 'data:audio/mpeg;base64,'+fs.readFileSync(path.join(root,'public/assets/background-music.mp3')).toString('base64'))
  .replace('assets/icon.png',png('icon'))
  .replace('<link rel="stylesheet" href="game.css">',()=>'<style>'+read('game.css')+'</style>')
  .replace(/<script src="https:\/\/telegram.org[^"]+"><\/script>/,'')
