@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0a1128">
-  <title>Vik Run · Mr Vik's World Tour</title>
+  <title>Vik Saga · Mr Vik's World Tour</title>
   <link rel="icon" type="image/png" href="assets/icon.png">
   <link rel="stylesheet" href="game.css">
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
 </head>
 <body>
-<main id="game" aria-label="Vik Run">
+<main id="game" aria-label="Vik Saga">
   <header>
     <div id="resources">
       <canvas id="hearts" width="84" height="26" role="img" aria-label="3 hearts"></canvas>
@@ -28,10 +28,10 @@
     </div>
   </header>
   <section id="stage">
-    <canvas id="scene" width="576" height="256" aria-label="Endless running game. Jump with Space or Up. Punch with F or X. Pause with P."></canvas>
+    <canvas id="scene" width="576" height="256" aria-label="Endless running game. Jump with Space or Up. Tap again to double-jump. Punch with F or X. Pause with P."></canvas>
     <div id="loading" role="status">Loading the route…</div>
     <div id="title" hidden>
-      <canvas id="logo" width="210" height="48" role="img" aria-label="Vik Run"></canvas>
+      <canvas id="logo" width="244" height="48" role="img" aria-label="Vik Saga"></canvas>
       <button id="play" class="gold"><svg viewBox="0 0 16 16"><path d="M2 1h3v2h3v2h3v2h3v3h-3v2H8v2H5v1H2z"/></svg><canvas id="playLabel" width="52" height="14" aria-label="Play"></canvas></button>
       <span id="best"></span>
     </div>
@@ -40,11 +40,25 @@
         <h1 id="heading"></h1>
         <div id="summary"></div>
         <div id="tips">
-          <p><b>Jump</b> over enemies or onto blocks. Collect gold coins along the way.</p>
-          <p><b>Punch</b> an enemy for <strong>+5 coins</strong>. Jump over fireballs or punch them away.</p>
-          <p>Each hit costs one blue heart. You start with three.</p>
+          <p><b>Jump</b> onto blocks. Tap again in the air to double-jump or shake off slime.</p>
+          <p><b>Punch</b> for <strong>+5 coins</strong> per enemy. Watch for the red warning before an attack.</p>
+          <div class="legend">
+            <span><canvas id="hpIcon" width="24" height="24"></canvas>Up to 5 hearts</span>
+            <span><canvas id="guardIcon" width="24" height="24"></canvas>Shield · 7s</span>
+            <span><canvas id="magnetIcon" width="24" height="24"></canvas>Coin magnet · 9s</span>
+            <span><canvas id="fireIcon" width="24" height="24"></canvas>Fire fist · 8s</span>
+          </div>
         </div>
-        <div class="actions"><button class="back" id="home">Home</button><button class="gold" id="action">Resume</button></div>
+        <div id="manual" hidden>
+          <div class="demo">
+            <button id="prevFoe" class="back" aria-label="Previous enemy">‹</button>
+            <canvas id="example" width="222" height="102" aria-label="Enemy attack preview"></canvas>
+            <button id="nextFoe" class="back" aria-label="Next enemy">›</button>
+          </div>
+          <b id="foeName"></b>
+          <p id="counter"></p>
+        </div>
+        <div class="actions"><button class="back" id="guide">Enemies</button><button class="back" id="home">Home</button><button class="gold" id="action">Resume</button></div>
       </article>
     </div>
   </section>

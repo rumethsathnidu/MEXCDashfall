@@ -9,7 +9,7 @@ const get=f=>fs.readFileSync(path.join(dir,f),'utf8');
 test('sprite grids and aligned scenes use the expected dimensions',()=>{
   for (const [name,w,h] of [
     ['day',2304,256],['night',2304,256],['vik',256,320],
-    ['enemies',256,576],['items',256,192],['icon',192,192]
+    ['enemies',256,576],['items',256,192],['boosts',128,128],['strikes',192,192],['icon',192,192]
   ]){
     const file=fs.readFileSync(path.join(dir,'assets',name+'.png'));
     assert.equal(file.readUInt32BE(16),w);
@@ -40,10 +40,19 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(calls,['ready','expand','swipes']);
   assert.equal(elements.scene.width,320);
-  elements.play.onclick();
+  elements.pause.onclick();elements.guide.onclick();
+  for(let i=0;i<9;i++){
+    assert(elements.foeName.textContent.includes((i+1)+'/9'));
+    for(let t=0;t<3200;t+=50)frame(i*3300+t+1);
+    elements.nextFoe.onclick();
+  }
+  elements.home.onclick();elements.play.onclick();
   elements.jump.onpointerdown({pointerId:1,preventDefault:noop});
   frame(10);frame(75);
   assert(calls.includes('light'));
+  elements.jump.onpointerdown({pointerId:2,preventDefault:noop});
+  frame(140);
+  assert.equal(calls.filter(c=>c==='light').length,2);
   handlers.deactivated();
   assert.equal(elements.heading.textContent,'Paused');
   elements.action.onclick();

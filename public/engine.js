@@ -1,5 +1,18 @@
 'use strict';
+const EFFECT_SECONDS = {barrier:7, magnet:9, blaze:8, splash:2.15};
 // World space is measured in pixels from Mr Vik's feet, with height increasing upward.
+// Each enemy has a patrol radius, an alert distance, and a visible wind-up.
+const MOVES = [
+  {name:'bite',    patrol:30, range:144, tell:.35},
+  {name:'splash',  patrol:30, range:160, tell:.32},
+  {name:'fire',    patrol:13, range:236, tell:.52},
+  {name:'rush',    patrol:32, range:195, tell:.43},
+  {name:'lash',    patrol:26, range:192, tell:.46},
+  {name:'slam',    patrol:28, range:173, tell:.32},
+  {name:'dive',    patrol:34, range:201, tell:.38},
+  {name:'spark',   patrol:25, range:222, tell:.4},
+  {name:'roll',    patrol:22, range:173, tell:.42}
+];
 class Run {
   constructor(random = Math.random) {
     this.random = random;
@@ -7,7 +20,11 @@ class Run {
   }
   reset() {
     this.time = this.travel = this.coins = this.kills = 0;
-    this.lives = 3;
+    this.lives = this.slots = 3;
+    this.airJump = true;
+    this.splash = this.barrier = this.magnet = this.blaze = 0;
+    this.bonuses = [];
+    this.sectionCount = 0;
     this.speed = 140;
     this.height = this.velocity = this.shield = this.attack = this.cooldown = 0;
     this.jumpBuffer = this.punchBuffer = 0;
@@ -23,14 +40,17 @@ class Run {
     this.lastPattern = -1;
     this.line(86, 24, 4);
     this.platform(245, 62, 4);
-    this.line(261, 87, 4);
+    this.bonus(309, 92, 'heart');
+    this.pickups.push({x:261,h:86},{x:357,h:86});
+    this.line(390, 162, 4, 18);
     this.enemy(490, 1);
     this.line(578, 25, 4);
     this.platform(745, 64, 3);
-    this.line(761, 89, 3);
+    this.bonus(793, 95, 'magnet');
+    this.line(725, 130, 5, 32);
     this.enemy(1050, 2);
     this.next = 1250;
-    this.bag = [3, 7, 8, 4, 6, 5, 0];
+    this.bag = [8, 7, 6, 5, 0, 3, 4];
   }
   get metres() { return Math.floor(this.travel / 10); }
   get light() {
@@ -39,7 +59,10 @@ class Run {
     return a * a * (3 - 2 * a);
   }
   get punching() { return this.attack > .055 && this.attack <= .255; }
-  jump() { this.jumpBuffer = .125; }
+  get reach() { return this.blaze>0 ? 111 : 61; }
+  jump() {
+    if (this.grounded || this.coyote>0 || this.airJump) this.jumpBuffer = .125;
+  }
   punch() { this.punchBuffer = .14; }
   emit(type, x = 0, h = this.height) { this.events.push({type, x, h}); }
   line(x, h, count, arc = 0) {
@@ -49,7 +72,24 @@ class Run {
   }
   platform(x, h, count) { this.blocks.push({x, h, width:count*32}); }
   enemy(x, kind, h = 0) {
-    this.mobs.push({x, h, kind, phase:this.random()*4, charge:0, fired:false});
+    const phase=this.random()*4;
+    this.mobs.push({x,h,base:h,kind,phase,state:'patrol',age:0,offset:0,
+      move:MOVES[kind],facing:-1,charge:0,tongue:0,fired:false});
+  }
+  bonus(x,h,type) { this.bonuses.push({x,h,type}); }
+  collect(b) {
+    b.gone=true;
+    if (b.type==='heart') {
+      const full=this.lives>=5;
+      if (full) this.coins+=5;
+      else this.lives++;
+      this.slots=Math.max(this.lives,this.slots);
+      this.emit(full?'full':'heart',b.x,b.h);
+    } else {
+      this[b.type]=EFFECT_SECONDS[b.type];
+      if(b.type==='barrier')this.splash=0;
+      this.emit(b.type,b.x,b.h);
+    }
   }
   nextKind() {
     if (!this.bag.length) {
@@ -71,6 +111,11 @@ class Run {
       this.enemy(x+230, kind);
       this.line(x+67, 53, 5, 49);
       this.next += 437;
+    } else if ([3,4,6,8].includes(kind) && (pattern===0 || pattern===2 || pattern===4)) {
+      // Open ground for a clear view of the charge or the tongue.
+      this.enemy(x+166,kind);
+      this.line(x+81,56,6,72);
+      this.next+=408;
     } else if (pattern === 0) {
       this.platform(x, 66, 5);
       this.enemy(x+91, kind);
@@ -97,27 +142,142 @@ class Run {
     } else {
       this.platform(x, 60, 5);
       this.line(x+14, 84, 2);
-      this.enemy(x+129, kind, 60);
+      this.enemy(x+114, kind, 60);
       this.line(x+224, 26, 3);
       this.next += 410;
     }
+    // Alternate ground and jumping rewards, always visible between encounters.
+    if (this.sectionCount%2===0) {
+      const n=this.sectionCount/2;
+      const type=['blaze','heart','barrier','magnet','heart'][n%5];
+      this.bonus(this.next-56,[92,30,136,78][n%4],type);
+      this.next+=62;
+    }
+    this.sectionCount++;
   }
-  hurt() {
-    if (this.shield > 0 || this.lives === 0) return;
+  hurt(source='contact') {
+    if (this.shield>0 || this.barrier>0 || !this.lives) return;
     this.lives--;
     this.shield = 1.45;
     this.emit('hurt',0,this.height+26);
+    if(source==='splash' && this.lives){
+      this.splash=EFFECT_SECONDS.splash;
+      this.emit('goo',0,this.height+30);
+    }
     if (!this.lives) this.emit('over');
+  }
+  advance(m,dt) {
+    const {move,kind}=m;
+    m.age+=dt;
+    if(m.state==='patrol'){
+      // Increment the oscillating offset in world coordinates, independent of scrolling.
+      const theta=m.phase*1.57+m.age*(kind===8?5:7);
+      const radius=m.base?Math.min(18,move.patrol):move.patrol;
+      const next=radius*Math.sin(theta)*Math.min(1,m.age*3);
+      m.facing=next>m.offset?1:-1;
+      m.x+=next-m.offset;
+      m.offset=next;
+      if(kind===6)m.h=m.base+47+Math.sin(theta)*14;
+      if(kind===4||kind===1)m.h=m.base+Math.abs(Math.cos(theta))*6;
+      if(m.x>move.range)return;
+      m.state='tell';
+      m.age=0;
+      m.facing=-1;
+      if(kind!==6)m.h=m.base;
+      this.emit('charge',m.x,m.h+36);
+    }
+    if(m.state==='tell'){
+      m.charge+=dt;
+      if(m.charge<move.tell)return;
+      m.state='attack';m.age=0;m.fired=true;
+      m.origin=m.h;
+      this.emit(move.name,m.x,m.h+21);
+      if(kind===2)this.balls.push({type:'fire',x:m.x-19,h:m.h+32});
+      if(kind===7)this.balls.push({type:'spark',x:m.x-12,h:m.h+24,vy:142,speed:108});
+    }
+    if(m.state!=='attack')return;
+    const t=m.age;
+    switch(kind) {
+      case 0: // Snap forward, then recoil.
+        m.x+=dt*(t<.16?-245:115);
+        if(t>=.38)m.state='spent';
+        break;
+      case 1: // Pounce in a low arc and splash on contact.
+        m.x-=42*dt;
+        m.h=m.base+Math.max(0,4*34*(t/.63)*(1-t/.63));
+        if(t>=.63)m.state='spent';
+        break;
+      case 2:
+        if(t>.20)m.state='spent';
+        break;
+      case 3:
+        m.x-=Math.min(181,920*t)*dt;
+        m.h=m.base+Math.abs(Math.sin(t*22))*3;
+        break;
+      case 4: // The same tongue length drives the visible sprite and the hitbox.
+        m.tongue=108*Math.max(0,Math.min(1,t/.17,(.48-t)/.21));
+        if(t>=.48)m.state='spent';
+        break;
+      case 5:
+        m.h=m.base+Math.max(0,4*61*(t/.53)*(1-t/.53));
+        if(t>=.53) {
+          m.state='spent';
+          this.emit('impact',m.x,m.base);
+          this.balls.push({x:m.x-7,h:m.base+8,type:'wave',speed:89});
+        }
+        break;
+      case 6:
+        m.h=m.base+(m.origin-m.base)*(1-Math.min(1,t/.48)**2);
+        m.x-=64*dt;
+        break;
+      case 7:
+        if(t>.34)m.state='spent';
+        break;
+      case 8:
+        m.x-=98*dt;
+        break;
+    }
+  }
+  advanceProjectile(b,dt){
+    b.x -= (b.speed ?? 126)*dt;
+    if(b.type==='spark'){
+      b.vy-=840*dt;
+      b.h+=b.vy*dt;
+      if(b.h<=9){b.h=9;b.vy=212;}
+    }
+  }
+  collide(m) {
+    const {x,kind}=m,dy=this.height-m.h;
+    if(this.punching && x>=0 && x<=this.reach && dy<29 && dy>-43){
+      m.gone=true;
+      this.kills++;
+      this.coins+=5;
+      this.emit('kill',x,m.h+23);
+      return;
+    }
+    if (m.tongue>0 && x>0 && dy<21 && dy>-30) {
+      const tip=x-12-m.tongue;
+      if(this.punching && tip<this.reach-10){
+        m.state='spent';m.tongue=0;
+        this.emit('block',tip,m.h+18);
+      } else if(tip<12)this.hurt();
+    }
+    const biting=kind===0 && m.state==='attack' && m.age<.20;
+    const top=[34,29,40,32,28,36,37,35,28][kind];
+    if(x>-27 && x<(biting?36:27) && dy<top && dy>-43){
+      this.hurt(m.move.name);
+    }
   }
   step(dt) {
     if (!this.lives) return;
     this.time += dt;
-    this.speed = Math.min(204,140+this.time*.62);
+    for(const k of ['barrier','magnet','blaze','splash']) this[k]=Math.max(0,this[k]-dt);
+    this.speed = Math.min(204,140+this.time*.62) * (this.splash>0 ? .72 : 1);
     const shift = this.speed*dt;
     this.travel += shift;
     this.next -= shift;
     while (this.next < 900) this.section();
-    for (const arr of [this.blocks, this.pickups, this.mobs, this.balls]) {
+    for (const arr of [this.blocks, this.pickups, this.bonuses, this.mobs, this.balls]) {
       for (const obj of arr) obj.x -= shift;
     }
     this.shield = Math.max(0, this.shield - dt);
@@ -125,16 +285,21 @@ class Run {
     this.cooldown = Math.max(0, this.cooldown - dt);
     if ((this.punchBuffer>0 || this.punchHeld) && !this.cooldown) {
       this.attack = .30;
-      this.cooldown = .415;
+      this.cooldown = this.blaze>0 ? .31 : .415;
       this.punchBuffer = 0;
       this.emit('swing');
     }
     this.punchBuffer = Math.max(0, this.punchBuffer - dt);
-    if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0)) {
-      this.velocity = 490;
-      this.grounded = false;
-      this.coyote = this.jumpBuffer = 0;
-      this.emit('jump');
+    if (this.jumpBuffer>0 && (this.grounded || this.coyote>0 || this.airJump)) {
+      const second=!this.grounded && this.coyote<=0;
+      if (second) {
+        this.airJump=false;
+        if (this.splash>0) {this.splash=0;this.emit('clean');}
+      }
+      this.velocity=second?Math.max(418,this.velocity+105):490;
+      this.grounded=false;
+      this.coyote=this.jumpBuffer=0;
+      this.emit(second?'double':'jump');
     }
     this.jumpBuffer = Math.max(0,this.jumpBuffer-dt);
     const last = this.height;
@@ -149,42 +314,36 @@ class Run {
     this.grounded = this.height <= floor;
     if (this.grounded) {
       if (this.velocity < -130) this.emit('land',0,floor);
+      this.airJump = true;
       this.height = floor;
       this.velocity = 0;
       this.coyote = .09;
     } else this.coyote = Math.max(0, this.coyote - dt);
     const h = this.height;
+    for(const b of this.bonuses) {
+      if(Math.abs(b.x)<24 && b.h>h-10 && b.h<h+56)this.collect(b);
+    }
     for (const c of this.pickups) {
+      if(this.magnet>0 && Math.hypot(c.x,c.h-h-26)<143) {
+        const attract=1-Math.exp(-dt*13);
+        c.x*=1-attract;
+        c.h+=(h+26-c.h)*attract;
+      }
       if (Math.abs(c.x)<22 && c.h>h-7 && c.h<h+53) {
         this.coins++;
         c.gone = true;
         this.emit('coin', c.x,c.h);
       }
     }
-    for (const enemy of this.mobs) {
-      const {x,kind} = enemy, dy = h-enemy.h;
-      if (this.punching && x>=0 && x<=61 && dy<29 && dy>-43) {
-        enemy.gone = true;
-        this.kills++;
-        this.coins += 5;
-        this.emit('kill',x,enemy.h+23);
-        continue;
-      }
-      if (kind === 2 && !enemy.fired && x<=236) {
-        enemy.charge += dt;
-        if (enemy.charge === dt) this.emit('charge', x,enemy.h+36);
-        if (enemy.charge>=.52) {
-          this.balls.push({x:x-19,h:enemy.h+32});
-          enemy.fired = true;
-          this.emit('fire',x-18,enemy.h+32);
-        }
-      }
-      const top = [34,29,40,32,28,36,37,35,28][kind];
-      if (Math.abs(x)<27 && dy<top && dy>-43) this.hurt();
+    for(const m of this.mobs) {
+      this.advance(m,dt);
+      this.collide(m);
+      if(!this.lives)break;
     }
-    for (const b of this.balls) {
-      b.x -= 126*dt;
-      if (this.punching && b.x>=0 && b.x<54 && Math.abs(b.h-h-26)<19) {
+    for(const b of this.balls) {
+      if(!this.lives)break;
+      this.advanceProjectile(b,dt);
+      if (this.punching && b.x>=0 && b.x<this.reach-7 && Math.abs(b.h-h-26)<21) {
         b.gone = true;
         this.emit('block',b.x,b.h);
       } else if (Math.abs(b.x)<19 && b.h>h-4 && b.h<h+48) {
@@ -192,6 +351,7 @@ class Run {
         this.hurt();
       }
     }
+    this.bonuses=this.bonuses.filter(b=>!b.gone && b.x>-260);
     this.blocks = this.blocks.filter(b=>b.x+b.width>-260);
     this.pickups = this.pickups.filter(c=>!c.gone && c.x>-260);
     this.mobs = this.mobs.filter(m=>!m.gone && m.x>-260);

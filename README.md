@@ -1,24 +1,51 @@
-# Vik Run
+# Vik Saga
 
 Mr Vik runs across Sri Lanka, Pakistan and Bangladesh in one continuous loop. The game is a static Telegram Mini App. The standalone edition works without Telegram or a network connection.
 
 ## Play locally
 
-Open **Vik-Run.html** in a desktop browser and press **Play**. If you only have the source repository, run `node tools/offline.cjs` from the project folder to create the standalone edition. No package installation is needed.
+Open **Vik-Saga.html** in a desktop browser and press **Play**. If you only have the source repository, run `node tools/offline.cjs` from the project folder to create the standalone edition. No package installation is needed.
 
 | Action | Phone | Keyboard |
 | --- | --- | --- |
 | Start or resume | Play or Resume | Space or Enter |
 | Jump | Jump or tap the running scene | Space, Up or W |
+| Double jump | Tap again while airborne | Press a jump key again in midair |
 | Punch | Tap or hold Punch | Tap or hold F or X |
 | Pause | Pause at the top right | P or Escape |
 | Restart | Run again | Space or Enter |
 
-- Jump through the underside of a block and land on top. Follow the higher coin paths for extra pickups.
-- Collecting a coin adds 1. Defeating an enemy with a punch adds 5. You can punch in midair.
-- The pink flower charges a fireball. Jump over it or time a punch to stop it. Deflecting a projectile earns no coins.
-- Contact costs one of three blue hearts. Mr Vik flashes for 1.45 seconds while protected. At zero hearts the run ends.
+- Jump through a block from below and land on top. The first row of blocks holds a blue heart. Look for the cyan mark under Mr Vik's feet to see when you still have a second jump. Landing on a platform or the ground resets both jumps.
+- Each coin adds 1 point. Defeating an enemy with a punch adds 5 coins, even in midair. Deflecting a projectile earns no coins.
+- Start each run with three blue hearts. Each hit costs one heart, followed by 1.45 seconds of protection while Mr Vik flashes. At zero hearts the run ends.
 - The best distance and sound preference stay in the browser or Telegram webview when local storage is available. Coins reset every run. They are game points with no cash value. No scores or Telegram account details are sent to a game server.
+
+### Pickups
+
+Collect a glowing item to activate it. Timers appear in the upper left of the scene and freeze during a pause.
+
+| Item | Effect |
+| --- | --- |
+| Blue heart | Gain one heart up to five. At five hearts, get 5 coins instead. |
+| Shield | Clear slime and block damage for 7 seconds. |
+| Coin magnet | Pull nearby coins toward Mr Vik for 9 seconds. |
+| Fire fist | Punch farther and faster for 8 seconds. |
+
+### Enemy guide
+
+Choose **? → Enemies** on the title screen or **Pause → Enemies** during a run. Use the arrows to preview each attack. Enemies patrol back and forth until they spot Mr Vik. A red **!** warns you before they strike.
+
+| Enemy | How to get past it |
+| --- | --- |
+| Cobra | Jump as it coils or punch during the lunge to avoid its bite. |
+| Slime | Clear its pounce. If it coats you in goo, double-jump to regain speed immediately. |
+| Snapdragon | Punch away the fireball or jump over it and use your second jump to clear the flower. |
+| Wild boar | Jump when it starts charging or punch just before its tusks reach you. |
+| Tree frog | Jump over the tongue or punch its tip to parry. Punch again to defeat the frog. |
+| Mushroom | Stay above its leap and use your second jump to clear the shockwave. |
+| Wisp | Punch as it dives or double-jump above it. |
+| Ember | Jump over the bouncing spark or punch it away. |
+| Snail | Jump over the rolling shell or punch it as it approaches. |
 
 ## Publish when ready
 
@@ -26,9 +53,9 @@ Only the **public** directory is deployed. The standalone edition, tests and sou
 
 ### 1. Put the project on GitHub
 
-1. Sign in and [create a repository](https://github.com/new) named `vik-run`. A private repository works. Leave it empty.
+1. Sign in and [create a repository](https://github.com/new) named `vik-saga`. A private repository works. Leave it empty.
 2. On the repository page, choose **uploading an existing file**. If the repository already has a README, use **Add file → Upload files**.
-3. Open the extracted VikRun folder on your computer. Drag the **public**, **tools** and **tests** directories and **README.md** into the upload area. Leave out the offline HTML, the ZIP and any hidden files.
+3. Open the extracted VikSaga folder on your computer. Drag the **public**, **tools** and **tests** directories and **README.md** into the upload area. Leave out the offline HTML, the ZIP and any hidden files.
 4. Commit to **main**. Open the repository and confirm that you can find **public/index.html** directly under the top level.
 
 [GitHub file upload instructions](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository)
@@ -36,7 +63,7 @@ Only the **public** directory is deployed. The standalone edition, tests and sou
 ### 2. Connect Cloudflare Pages
 
 1. Open [Cloudflare Workers & Pages](https://dash.cloudflare.com/) and choose **Create application**. Select the option to continue to **Pages**, then import an existing Git repository.
-2. Connect GitHub, grant access to the game repository, and select **vik-run**.
+2. Connect GitHub, grant access to the game repository, and select **vik-saga**.
 3. Use these settings.
 
 | Setting | Value |
@@ -56,7 +83,7 @@ Only the **public** directory is deployed. The standalone edition, tests and sou
 ### 3. Launch from Telegram
 
 1. Open the verified [@BotFather](https://t.me/BotFather). Use your existing bot or send `/newbot` and follow the prompts. Keep the token private. The game has no need for a token in its files or Cloudflare settings.
-2. Send `/setmenubutton`, choose the bot, supply the production HTTPS address and use **Play Vik Run** as the button label.
+2. Send `/setmenubutton`, choose the bot, supply the production HTTPS address and use **Play Vik Saga** as the button label.
 3. To add a profile launch button too, go to `/mybots`, choose the bot, then **Bot Settings → Configure Mini App**. Enable the main Mini App and supply the same address. The exact wording can vary by Telegram client.
 4. Open your bot's chat, start it if prompted and use the new menu button. Check Jump, Punch, Pause and Resume. Check that returning from another app pauses an active run.
 5. If you configured a main Mini App, test the link `https://t.me/YOUR_BOT_USERNAME?startapp` after replacing the username without the @.
@@ -67,7 +94,7 @@ The Telegram build loads the official Web App script. Inside compatible clients 
 
 ### Troubleshooting
 
-- **404 on Cloudflare** — Check that the output directory points to the folder containing index.html. If you uploaded a wrapper directory by mistake, set the root directory to VikRun.
+- **404 on Cloudflare** — Check that the output directory points to the folder containing index.html. If you uploaded a wrapper directory by mistake, set the root directory to VikSaga.
 - **Missing artwork** — Keep the lowercase filenames and the whole public/assets folder together. Verify that the production address followed by `/assets/vik.png` opens the sprite sheet.
 - **Old build in Telegram** — Confirm the latest deployment succeeded, then close and reopen the Mini App. Check that the bot uses the production address.
 - **No sound** — Unmute the top-right speaker and tap a game control. Some devices require a touch before playing audio.
@@ -89,6 +116,8 @@ node tools/offline.cjs
 | public/assets/day.png and night.png | Matching 2304 × 256 routes, in three 768-pixel stretches |
 | public/assets/vik.png | 64 × 64 frames, four columns of idle, walk, run, jump and punch |
 | public/assets/enemies.png | Four 64 × 64 idle frames per row for cobra, slime, flower, boar, frog, mushroom, wisp, ember and snail |
+| public/assets/strikes.png | Nine 64 × 64 attack poses in the same order, left to right across three rows |
+| public/assets/boosts.png | Four 64 × 64 pickup icons in a 2 × 2 grid, heart and shield above magnet and fire fist |
 | public/assets/items.png | Spinning logo coin, fireball, hearts and platform tiles |
 | public/_headers | Cloudflare Pages response headers |
 

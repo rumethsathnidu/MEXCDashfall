@@ -83,3 +83,36 @@ strong{color:#ffd047}
  #logo{width:71%}
  #play{margin-top:3%}
 }
+#hearts{width:calc(var(--slots,3) * 29px)}
+#logo{width:54%;max-width:590px}
+.legend{display:grid;grid-template-columns:1.12fr 1fr;gap:5px 7px;text-align:left;margin:12px 0 0;padding:9px 8px;background:#0b1631;border-radius:7px}
+.legend span{display:flex;align-items:center;gap:5px;font-size:13px;color:#dce9ff}
+.legend canvas{width:23px}
+.demo{display:flex;align-items:center;justify-content:space-between;margin:0 auto 9px;gap:6px}
+.demo canvas{width:70%;max-width:222px;border-radius:8px}
+.demo button{font-size:26px;padding:0;min-width:35px}
+#foeName{color:#7af2dc}
+#counter{min-height:2.85em}
+.actions{gap:7px}
+.actions button{padding-left:14px;padding-right:14px}
+@media(max-width:700px){
+ #hearts{width:min(calc(var(--slots,3)*22px),28vw)}
+ #logo{width:83%}
+ .legend span{font-size:11px}
+ .legend{padding:6px;gap:4px}
+ .actions button{padding-left:9px;padding-right:9px;font-size:13px}
+ article{padding:12px}
+ .legend canvas{width:19px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #logo{width:47%}
+ .demo canvas{max-width:176px}
+ #hearts{width:calc(var(--slots,3)*21px)}
+ .legend{margin-top:6px;padding:4px}
+ .legend span{font-size:11px}
+ .actions button{padding:5px 8px;height:34px}
+ #counter{min-height:0}
+}
+@media(orientation:portrait) and (max-height:610px){
+ #logo{width:74%}
+}
