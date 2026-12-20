@@ -24,6 +24,9 @@
       <button id="sound" aria-label="Mute sound" aria-pressed="true">
         <svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="line" id="waves" d="M15 8q4 4 0 8M18 5q7 7 0 14"/></svg>
       </button>
+      <button id="mixer" aria-label="Music and SFX volume" aria-haspopup="dialog" aria-controls="volumePanel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h3V2h3v2h12v3H9v2H6V7H3zm0 7h12V9h3v2h3v3h-3v2h-3v-2H3zm0 7h5v-2h3v2h10v3H11v2H8v-2H3z"/></svg>
+      </button>
       <button id="pause" aria-label="How to play"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 7V4h12v8h-4v3h-4v-6h5V7zM10 17h4v4h-4z"/></svg></button>
     </div>
   </header>
@@ -74,6 +77,14 @@
     </button>
   </footer>
 </main>
+<dialog id="volumePanel" aria-labelledby="volumeTitle">
+  <div class="boardHead"><h1 id="volumeTitle">Volume</h1><button class="back" id="closeVolume" aria-label="Close volume controls">✕</button></div>
+  <label for="musicLevel">Music <output id="musicPercent" for="musicLevel"></output></label>
+  <input id="musicLevel" type="range" min="0" max="100" value="24">
+  <label for="sfxLevel">SFX <output id="sfxPercent" for="sfxLevel"></output></label>
+  <input id="sfxLevel" type="range" min="0" max="100" value="100">
+  <button class="back" id="muteAll">Mute all</button>
+</dialog>
 <audio id="music" src="assets/background-music.mp3" loop preload="none"></audio>
 <script src="engine.js"></script>
 <dialog id="board" aria-labelledby="boardTitle">

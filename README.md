@@ -18,7 +18,7 @@ Open **MEXC-Dashfall.html** in a desktop browser and press **Play**. If you only
 - Jump through a block from below and land on top. The first row of blocks holds a blue heart. Look for the cyan mark under Mr Vik's feet to see when you still have a second jump. Landing on a platform or the ground resets both jumps.
 - Each coin adds 1 point. Defeating an enemy with a punch adds 5 coins, even in midair. Deflecting a projectile earns no coins.
 - Start each run with three blue hearts. Each hit costs one heart, followed by 1.45 seconds of protection while Mr Vik flashes. At zero hearts the run ends.
-- The soundtrack loops during runs and pauses when you pause, switch apps or finish. The speaker button controls both music and effects.
+- The soundtrack loops during runs and pauses when you pause, switch apps or finish. Tap the sliders icon beside the speaker to set Music and SFX independently from 0–100%. Changes preview immediately for music and on release for effects. Opening the panel pauses a run. Close it and tap Resume to continue. The speaker mutes both channels without changing the saved levels.
 - The best distance and sound preference stay in the browser or Telegram webview when local storage is available. Coins reset every run. They are game points with no cash value. The standalone edition never sends scores or account details.
 
 ### Pickups

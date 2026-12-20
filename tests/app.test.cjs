@@ -40,15 +40,26 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   elements.scene.parentElement=elements.stage;
   Object.assign(elements.stage,{clientWidth:390,clientHeight:605});
   let frame,context,resumes=0,samples=0,notes=0;
+  const gains=[],prefs=new Map([['vik.musicVolume','36']]);
+  const localStorage={getItem:key=>prefs.get(key)??null,setItem:(key,value)=>prefs.set(key,value)};
+  Object.assign(elements.volumePanel,{
+    showModal(){this.open=true},
+    close(){this.open=false;this.onclose()}
+  });
   class AudioContext {
     constructor(){context=this;this.state='suspended';this.currentTime=0}
     resume(){resumes++;this.state='running';return Promise.resolve()}
     createBufferSource(){return {connect:noop,start:()=>samples++}}
     createBuffer(){}
     createOscillator(){return {frequency:graphics,connect:v=>v,start:()=>notes++,stop:noop}}
-    createGain(){return {gain:graphics,connect:noop}}
+    createMediaElementSource(media){assert.equal(media,music);return {connect:noop}}
+    createGain(){
+      const gain={value:1,setValueAtTime:noop,exponentialRampToValueAtTime:noop};
+      gains.push(gain);
+      return {gain,connect:noop};
+    }
   }
-  const app=vm.createContext({window:{AudioContext,matchMedia(){return {matches:this.innerWidth<=700 && this.innerHeight>=this.innerWidth}},Telegram:{WebApp:webApp},innerWidth:390,innerHeight:790,
+  const app=vm.createContext({localStorage,window:{AudioContext,matchMedia(){return {matches:this.innerWidth<=700 && this.innerHeight>=this.innerWidth}},Telegram:{WebApp:webApp},innerWidth:390,innerHeight:790,
       addEventListener:(k,f)=>handlers[k]=f},document,console,Image:class{decode(){return Promise.resolve()}},
       requestAnimationFrame:cb=>frame=cb});
   vm.runInContext(get('engine.js'),app);
@@ -113,4 +124,44 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   assert.equal(elements.coins.textContent,'0');
   assert.equal(elements.distance.textContent,'0 m');
   assert.equal(elements.cover.hidden,true);
+
+  const [effects,track]=gains;
+  assert.equal(track.value,.36);
+  assert.equal(effects.value,1);
+  elements.mixer.onclick();
+  assert.equal(elements.heading.textContent,'Paused');
+  assert.equal(music.paused,true);
+  handlers.keydown({code:'Space'});
+  assert.equal(elements.heading.textContent,'Paused');
+  elements.musicLevel.value='55';
+  elements.musicLevel.oninput();
+  assert.equal(music.paused,false);
+  assert.equal(track.value,.55);
+  assert.equal(elements.musicPercent.textContent,'55%');
+  assert.equal(effects.value,1);
+  elements.sfxLevel.value='0';
+  elements.sfxLevel.oninput();
+  const before=notes;
+  elements.sfxLevel.onchange();
+  assert.equal(notes,before);
+  assert.equal(effects.value,0);
+  assert.equal(music.paused,false);
+  elements.sfxLevel.value='42';
+  elements.sfxLevel.oninput();
+  elements.sfxLevel.onchange();
+  assert.equal(notes,before+1);
+  elements.muteAll.onclick();
+  assert.equal(music.paused,true);
+  assert.equal(effects.value,0);
+  elements.muteAll.onclick();
+  assert.equal(effects.value,.42);
+  assert.equal(track.value,.55);
+  assert.equal(prefs.get('vik.sfxVolume'),'42');
+  assert.equal(prefs.get('vik.musicVolume'),'55');
+  handlers.back();
+  assert.equal(elements.volumePanel.open,false);
+  assert.equal(music.paused,true);
+  assert.equal(elements.heading.textContent,'Paused');
+  elements.action.onclick();
+  assert.equal(music.paused,false);
 });

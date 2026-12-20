@@ -26,9 +26,43 @@ function haptic(style) {
   try { if (telegram.isVersionAtLeast('6.1')) telegram.HapticFeedback.impactOccurred(style); } catch {}
 }
 const music=$('music');
-music.volume=.24;
+const panel=$('volumePanel');
+let musicGain,sfxGain,preview=false;
+const levels={music:24,sfx:100};
+function applyLevels(){
+  if(sfxGain)sfxGain.gain.value=sound?levels.sfx/100:0;
+  if(musicGain)musicGain.gain.value=levels.music/100;
+  else music.volume=levels.music/100;
+}
+for(const channel of Object.keys(levels)){
+  const slider=$(channel+'Level');
+  const key=channel+'Volume';
+  try{
+    const saved=localStorage.getItem('vik.'+key);
+    if(saved!==null && Number.isInteger(+saved) && +saved>=0 && +saved<=100)levels[channel]=+saved;
+  }catch{}
+  slider.value=String(levels[channel]);
+  function display(){
+    $(channel+'Percent').textContent=slider.value+'%';
+    slider.setAttribute('aria-valuetext',slider.value+' percent');
+  }
+  display();
+  slider.oninput=()=>{
+    levels[channel]=Number(slider.value);
+    save(key,slider.value);
+    display();
+    unlock();
+    applyLevels();
+    if(channel==='music'){
+      preview=panel.open && sound;
+      syncMusic();
+    }
+  };
+}
+$('sfxLevel').onchange=()=>note(659,880,.15);
+applyLevels();
 function syncMusic(){
-  if(!sound || mode!=='running' || document.hidden){
+  if(!sound || !levels.music || (mode!=='running' && !preview) || document.hidden){
     music.pause();
   }else if(music.paused){
     // A touchend can retry playback if WebKit blocked the initial pointerdown.
@@ -43,13 +77,17 @@ function unlock() {
       const session=window.navigator?.audioSession;
       try { if(session) session.type='playback'; } catch {}
       audio=new (window.AudioContext || window.webkitAudioContext)();
-      // Some mobile browsers leave media volume fixed at full scale.
-      if(music.volume===1 && audio.createMediaElementSource){
-        const level=audio.createGain();
-        level.gain.value=.24;
-        level.connect(audio.destination);
-        audio.createMediaElementSource(music).connect(level);
+      sfxGain=audio.createGain();
+      sfxGain.connect(audio.destination);
+      // A separate gain node also works on phones with fixed media volume.
+      if(audio.createMediaElementSource && !musicGain){
+        const source=audio.createMediaElementSource(music);
+        musicGain=audio.createGain();
+        source.connect(musicGain);
+        musicGain.connect(audio.destination);
+        music.volume=1;
       }
+      applyLevels();
     }
     if (audio.state!=='running') audio.resume().catch(()=>{});
     // Start a silent sample inside the gesture, before the next animation frame.
@@ -60,17 +98,18 @@ function unlock() {
   } catch {}
 }
 function note(from,to,dur,wave='square',delay=0,gain=.035) {
-  if (!sound || !audio || audio.state==='closed') return;
+  if (!sound || !levels.sfx || !audio || audio.state==='closed') return;
   const osc=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime+delay;
   osc.type=wave;
   osc.frequency.setValueAtTime(from,t);
   osc.frequency.exponentialRampToValueAtTime(to,t+dur);
   vol.gain.setValueAtTime(gain,t);
   vol.gain.exponentialRampToValueAtTime(.0001,t+dur);
-  osc.connect(vol).connect(audio.destination);
+  osc.connect(vol).connect(sfxGain);
   osc.start(t);osc.stop(t+dur+.005);
 }
 function soundButton(){
+  $('muteAll').textContent=sound?'Mute all':'Unmute all';
   $('waves').setAttribute('d',sound?'M15 8q4 4 0 8M18 5q7 7 0 14':'M15 9l7 7m0-7-7 7');
   $('sound').setAttribute('aria-pressed',String(sound));
   $('sound').setAttribute('aria-label', sound?'Mute sound':'Enable sound');
@@ -539,9 +578,7 @@ function setMode(next) {
     $('tips').hidden=over;
     $('action').textContent=over?'Run again':help?'Play':'Resume';
   }
-  if(isMini)try{
-    if (telegram.isVersionAtLeast('6.1')) title?telegram.BackButton.hide():telegram.BackButton.show();
-  }catch{}
+  tgBack(!title);
   render();
 }
 function home() {
@@ -588,7 +625,7 @@ function up(action,key){
 }
 const bindings={ArrowUp:'jump',Space:'jump',KeyW:'jump',KeyF:'punch',KeyX:'punch'};
 window.addEventListener('keydown',e=>{
-  if(ranks?.open)return;
+  if(ranks?.open || panel.open)return;
   if(e.ctrlKey||e.altKey||e.metaKey||mode==='loading')return;
   if(bindings[e.code]||e.code==='KeyP'||e.code==='Escape'||e.code==='Enter'){
     if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
@@ -614,12 +651,34 @@ screen.parentElement.addEventListener('pointerdown',e=>{
 $('play').onclick=$('action').onclick=play;
 $('pause').onclick=pause;
 $('home').onclick=home;
-$('sound').onclick=()=>{
+$('mixer').onclick=()=>{
+  if(mode==='running')suspend();
+  panel.showModal();
+  if(mode==='title')tgBack(true);
+};
+function tgBack(show){
+  try{
+    if(isMini && telegram.isVersionAtLeast('6.1'))show?telegram.BackButton.show():telegram.BackButton.hide();
+  }catch{}
+}
+$('closeVolume').onclick=()=>panel.close();
+panel.onclose=()=>{
+  preview=false;
+  syncMusic();
+  if(mode==='title')tgBack(false);
+};
+$('muteAll').onclick=$('sound').onclick=()=>{
   sound=!sound;soundButton();save('audio',sound?'on':'off');
+  applyLevels();
   if(sound){unlock();note(659,880,.18)}
   syncMusic();
 };
-function suspend(){clearKeys();if(mode==='running')setMode('paused')}
+function suspend(){
+  preview=false;
+  clearKeys();
+  if(mode==='running')setMode('paused');
+  else syncMusic();
+}
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 // Touch pointerdown can precede WebKit's user activation.
@@ -663,7 +722,8 @@ async function start(){
     tg('onEvent','deactivated',suspend);
     tg('onEvent','viewportChanged',resize);
     if(telegram.isVersionAtLeast('6.1'))telegram.BackButton.onClick(()=>{
-      if(ranks?.open)ranks.close();
+      if(panel.open)panel.close();
+      else if(ranks?.open)ranks.close();
       else if(mode==='running')suspend();else home();
     });
   }
