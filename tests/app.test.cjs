@@ -32,8 +32,18 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
     expand:()=>calls.push('expand'),disableVerticalSwipes:()=>calls.push('swipes'),
     onEvent:(n,f)=>handlers[n]=f,BackButton:{onClick:fn=>handlers.back=fn,show:noop,hide:noop},
     HapticFeedback:{impactOccurred:s=>calls.push(s)}};
-  let frame;
-  const app=vm.createContext({window:{Telegram:{WebApp:webApp},innerWidth:390,innerHeight:790,
+  elements.scene.parentElement=elements.stage;
+  Object.assign(elements.stage,{clientWidth:390,clientHeight:605});
+  let frame,context,resumes=0,samples=0,notes=0;
+  class AudioContext {
+    constructor(){context=this;this.state='suspended';this.currentTime=0}
+    resume(){resumes++;this.state='running';return Promise.resolve()}
+    createBufferSource(){return {connect:noop,start:()=>samples++}}
+    createBuffer(){}
+    createOscillator(){return {frequency:graphics,connect:v=>v,start:()=>notes++,stop:noop}}
+    createGain(){return {gain:graphics,connect:noop}}
+  }
+  const app=vm.createContext({window:{AudioContext,matchMedia(){return {matches:this.innerWidth<=700 && this.innerHeight>=this.innerWidth}},Telegram:{WebApp:webApp},innerWidth:390,innerHeight:790,
       addEventListener:(k,f)=>handlers[k]=f},document,console,Image:class{decode(){return Promise.resolve()}},
       requestAnimationFrame:cb=>frame=cb});
   vm.runInContext(get('engine.js'),app);
@@ -43,6 +53,11 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   assert.equal(elements.scene.width,320);
   assert.equal(document.title,'MEXC Dashfall');
   assert.equal(elements.logo.height,98);
+  assert.equal(elements.scene.height,496);
+  elements.stage.clientHeight=330;
+  handlers.viewportChanged();
+  assert.equal(elements.scene.height,271);
+  elements.stage.clientHeight=605;
   app.window.innerWidth=1100;
   handlers.resize();
   assert.equal(elements.logo.height,48);
@@ -55,6 +70,16 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
     elements.nextFoe.onclick();
   }
   elements.home.onclick();elements.play.onclick();
+  assert.deepEqual([resumes,samples,notes],[1,1,2]);
+  context.state='interrupted';
+  handlers.touchend();
+  assert.equal(resumes,2);
+  elements.sound.onclick();
+  context.state='suspended';
+  handlers.touchend();
+  assert.equal(resumes,2);
+  elements.sound.onclick();
+  assert.deepEqual([resumes,samples,notes],[3,3,3]);
   elements.jump.onpointerdown({pointerId:1,preventDefault:noop});
   frame(10);frame(75);
   assert(calls.includes('light'));

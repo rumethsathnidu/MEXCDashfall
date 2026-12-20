@@ -27,12 +27,22 @@ function haptic(style) {
 function unlock() {
   if (!sound) return;
   try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state==='suspended') audio.resume().catch(()=>{});
+    if (audio?.state==='running') return;
+    if (!audio || audio.state==='closed') {
+      const session=window.navigator?.audioSession;
+      try { if(session) session.type='playback'; } catch {}
+      audio=new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audio.state!=='running') audio.resume().catch(()=>{});
+    // Start a silent sample inside the gesture, before the next animation frame.
+    const sample=audio.createBufferSource();
+    sample.buffer=audio.createBuffer(1,1,audio.sampleRate);
+    sample.connect(audio.destination);
+    sample.start();
   } catch {}
 }
 function note(from,to,dur,wave='square',delay=0,gain=.035) {
-  if (!sound || !audio) return;
+  if (!sound || !audio || audio.state==='closed') return;
   const osc=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime+delay;
   osc.type=wave;
   osc.frequency.setValueAtTime(from,t);
@@ -48,10 +58,11 @@ function soundButton(){
   $('sound').setAttribute('aria-label', sound?'Mute sound':'Enable sound');
 }
 function resize() {
-  document.documentElement.style.setProperty('--room',document.body.clientHeight+'px');
-  const portrait = window.innerWidth <= 700 && window.innerHeight > window.innerWidth;
+  const portrait = window.matchMedia('(max-width:700px) and (orientation:portrait)').matches;
+  const stage = screen.parentElement;
+  if (portrait && (!stage.clientWidth || !stage.clientHeight)) return;
   screen.width = portrait ? 320 : 576;
-  screen.height = portrait ? Math.max(278,Math.min(422,Math.round(320*(document.body.clientHeight-190)/Math.max(300,window.innerWidth)))) : 256;
+  screen.height = portrait ? Math.round(320*stage.clientHeight/stage.clientWidth) : 256;
   ground = 232 + Math.round((screen.height-256)*.78);
   heroX = Math.round(screen.width * (portrait ? .23 : .205));
   ctx.imageSmoothingEnabled=false;
@@ -576,7 +587,7 @@ for(const a of ['punch','jump']) {
   b.onclick=e=>{if(!e.detail&&mode==='running'){down(a,'keyboard');up(a,'keyboard')}};
 }
 screen.parentElement.addEventListener('pointerdown',e=>{
-  if(mode==='running'&&e.target===screen.parentElement)run.jump();
+  if(mode==='running'&&e.target===screen.parentElement){unlock();run.jump()}
 });
 $('play').onclick=$('action').onclick=play;
 $('pause').onclick=pause;
@@ -588,7 +599,10 @@ $('sound').onclick=()=>{
 function suspend(){clearKeys();if(mode==='running')setMode('paused')}
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+// Touch pointerdown can precede WebKit's user activation.
+window.addEventListener('touchend',unlock,{capture:true,passive:true});
 window.addEventListener('resize',resize);
+if(window.ResizeObserver) new ResizeObserver(resize).observe(screen.parentElement);
 function tick(now) {
   const elapsed=last?Math.min(.1,(now-last)/1000):0;
   last=now;
