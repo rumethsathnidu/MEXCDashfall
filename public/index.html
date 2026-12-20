@@ -33,12 +33,13 @@
     <div id="title" hidden>
       <canvas id="logo" width="414" height="48" role="img" aria-label="MEXC Dashfall"></canvas>
       <button id="play" class="gold"><svg viewBox="0 0 16 16"><path d="M2 1h3v2h3v2h3v2h3v3h-3v2H8v2H5v1H2z"/></svg><canvas id="playLabel" width="52" height="14" aria-label="Play"></canvas></button>
-      <span id="best"></span>
+      <div class="records"><span id="best"></span><button id="ranks" class="back" hidden>🏆 Leaderboard</button></div>
     </div>
     <div id="cover" hidden>
       <article role="dialog" aria-labelledby="heading">
         <h1 id="heading"></h1>
         <div id="summary"></div>
+        <button id="results" class="back" hidden>🏆 Leaderboard</button>
         <div id="tips">
           <p><b>Jump</b> onto blocks. Tap again in the air to double-jump or shake off slime.</p>
           <p><b>Punch</b> for <strong>+5 coins</strong> per enemy. Watch for the red warning before an attack.</p>
@@ -74,6 +75,27 @@
   </footer>
 </main>
 <script src="engine.js"></script>
+<dialog id="board" aria-labelledby="boardTitle">
+  <div class="boardHead"><h1 id="boardTitle">Leaderboard</h1><button class="back" id="closeBoard" aria-label="Close leaderboard">✕</button></div>
+  <div id="joinPanel" hidden>
+    <p>Choose your country once to enter ranked runs. Players will see your Telegram first name, country and best scores.</p>
+    <div class="filters">
+      <select id="team" aria-label="Your permanent country">
+        <option value="">Choose country</option><option value="LK">Sri Lanka</option><option value="PK">Pakistan</option><option value="BD">Bangladesh</option>
+      </select>
+      <button class="gold" id="join" disabled>Join</button>
+    </div>
+    <button class="back" id="local">Play locally</button>
+  </div>
+  <div class="filters" id="filters">
+    <select id="scope" aria-label="Leaderboard region"><option value="">Global</option><option value="LK">Sri Lanka</option><option value="PK">Pakistan</option><option value="BD">Bangladesh</option></select>
+    <select id="period" aria-label="Leaderboard period"><option value="all">All time</option><option value="week">This week</option><option value="day">Today</option></select>
+  </div>
+  <p id="standing" role="status"></p>
+  <div id="entries"></div>
+  <small>Top 100 · Distance first, then coins · UTC</small>
+</dialog>
+<script src="ranks.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

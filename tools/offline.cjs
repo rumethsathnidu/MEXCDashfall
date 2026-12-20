@@ -9,5 +9,6 @@ const html=read('index.html')
  .replace('<link rel="stylesheet" href="game.css">',()=>'<style>'+read('game.css')+'</style>')
  .replace(/<script src="https:\/\/telegram.org[^"]+"><\/script>/,'')
  .replace('<script src="engine.js"></script>',()=>'<script>window.VIK_IMAGES='+JSON.stringify(data)+'</script>\n<script>'+read('engine.js')+'</script>')
+ .replace(/<dialog id="board"[\s\S]*?<script src="ranks.js"><\/script>/,'')
  .replace('<script src="game.js"></script>',()=>'<script>'+read('game.js')+'</script>');
 fs.writeFileSync(path.join(root,'MEXC-Dashfall.html'),html);

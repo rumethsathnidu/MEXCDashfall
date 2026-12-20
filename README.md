@@ -1,6 +1,6 @@
 # MEXC Dashfall
 
-Mr Vik runs across Sri Lanka, Pakistan and Bangladesh in one continuous loop. The game is a static Telegram Mini App. The standalone edition works without Telegram or a network connection.
+Mr Vik runs across Sri Lanka, Pakistan and Bangladesh in one continuous loop. The Telegram Mini App has an optional Cloudflare D1 leaderboard. The standalone edition works without Telegram or a network connection.
 
 ## Play locally
 
@@ -18,7 +18,7 @@ Open **MEXC-Dashfall.html** in a desktop browser and press **Play**. If you only
 - Jump through a block from below and land on top. The first row of blocks holds a blue heart. Look for the cyan mark under Mr Vik's feet to see when you still have a second jump. Landing on a platform or the ground resets both jumps.
 - Each coin adds 1 point. Defeating an enemy with a punch adds 5 coins, even in midair. Deflecting a projectile earns no coins.
 - Start each run with three blue hearts. Each hit costs one heart, followed by 1.45 seconds of protection while Mr Vik flashes. At zero hearts the run ends.
-- The best distance and sound preference stay in the browser or Telegram webview when local storage is available. Coins reset every run. They are game points with no cash value. No scores or Telegram account details are sent to a game server.
+- The best distance and sound preference stay in the browser or Telegram webview when local storage is available. Coins reset every run. They are game points with no cash value. The standalone edition never sends scores or account details.
 
 ### Pickups
 
@@ -47,15 +47,25 @@ Choose **? → Enemies** on the title screen or **Pause → Enemies** during a r
 | Ember | Jump over the bouncing spark or punch it away. |
 | Snail | Jump over the rolling shell or punch it as it approaches. |
 
+## Leaderboard
+
+Open the game from the Telegram bot menu. On first launch, choose Sri Lanka, Pakistan or Bangladesh and tap **Join**, or choose **Play locally**. The country is permanent for that Telegram account. Open **Leaderboard** on the title or game-over screen to join later or change the view. Runs completed before joining stay local.
+
+- Global and country boards show up to 100 players plus your own rank, even outside the top 100. Each player keeps one best run per period. More metres wins, then more coins, then the earlier submission. The final tie-break uses the stored player ID.
+- Today starts at midnight UTC and this week starts Monday UTC. The server uses the finish time. Older period records remain in D1.
+- Opening a board sends Telegram launch data to the same-origin Worker for verification. Joining stores your Telegram ID, first name and country. Signed-in players see first names, countries, distances and coins. The API never returns Telegram IDs.
+- A ranked run needs a network connection at start and finish. A new run replaces the previous ticket for that account. Failed submissions stay local and are not uploaded later. Reopen Telegram after 24 hours to refresh authentication.
+- The Worker checks signed launch data, single-use tickets, a two-hour run limit including pauses, maximum travel speed and a conservative coin limit. Plausible fabricated scores can still pass. For prize competitions, add authoritative gameplay verification and abuse controls.
+
 ## Publish when ready
 
-Only the **public** directory is deployed. The standalone edition, tests and source tools stay outside it. The steps below will put the game online.
+Cloudflare Pages serves **public** and builds **functions/api/ranks.js** as a Worker. The standalone edition, SQL migrations, tests and tools stay outside the web root.
 
 ### 1. Put the project on GitHub
 
 1. Sign in and [create a repository](https://github.com/new) named `mexc-dashfall`. A private repository works. Leave it empty.
 2. On the repository page, choose **uploading an existing file**. If the repository already has a README, use **Add file → Upload files**.
-3. Open the extracted MEXCDashfall folder on your computer. Drag the **public**, **tools** and **tests** directories and **README.md** into the upload area. Leave out the offline HTML, the ZIP and any hidden files.
+3. Open the extracted MEXCDashfall folder on your computer. Drag the **public**, **functions**, **migrations**, **tools** and **tests** directories and **README.md** into the upload area. Leave out the offline HTML, the ZIP and any hidden files.
 4. Commit to **main**. Open the repository and confirm that you can find **public/index.html** directly under the top level.
 
 [GitHub file upload instructions](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository)
@@ -73,7 +83,7 @@ Only the **public** directory is deployed. The standalone edition, tests and sou
 | Root directory | Leave blank for repository root |
 | Build command | `exit 0` |
 | Build output directory | `public` |
-| Environment variables | None |
+| Build environment variables | None |
 
 4. Select **Save and Deploy**. Copy the production HTTPS address ending in **.pages.dev**. Open it in a browser and check the Play button. Use this stable address for Telegram. Future pushes to main redeploy the game.
 5. A private source repository still produces a publicly reachable game unless you separately restrict access.
@@ -82,13 +92,28 @@ Only the **public** directory is deployed. The standalone edition, tests and sou
 
 ### 3. Launch from Telegram
 
-1. Open the verified [@BotFather](https://t.me/BotFather). Use your existing bot or send `/newbot` and follow the prompts. Keep the token private. The game has no need for a token in its files or Cloudflare settings.
+1. Open the verified [@BotFather](https://t.me/BotFather). Use your existing bot or send `/newbot` and follow the prompts. Keep the token private. Complete the D1 setup below before testing ranked runs.
 2. Send `/setmenubutton`, choose the bot, supply the production HTTPS address and use **Play MEXC Dashfall** as the button label.
 3. To add a profile launch button too, go to `/mybots`, choose the bot, then **Bot Settings → Configure Mini App**. Enable the main Mini App and supply the same address. The exact wording can vary by Telegram client.
 4. Open your bot's chat, start it if prompted and use the new menu button. Check Jump, Punch, Pause and Resume. Check that returning from another app pauses an active run.
 5. If you configured a main Mini App, test the link `https://t.me/YOUR_BOT_USERNAME?startapp` after replacing the username without the @.
 
-The Telegram build loads the official Web App script. Inside compatible clients it expands the view, handles the Telegram back button, requests haptics, and disables vertical swipes during play. The Mini App does not implement chat replies, wallets, server-side scores or account sign-in.
+The Telegram build loads the official Web App script. Inside compatible clients it expands the view, handles the Telegram back button, requests haptics, and disables vertical swipes during play. The Worker verifies [Telegram launch data](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app) using the bot token.
+
+### 4. Enable D1 rankings
+
+1. Create a Cloudflare D1 database named `dashfall`. Run [the schema](migrations/0001_rankings.sql) in its SQL console. Alternatively, use the following commands from the repository root while signed in to the same Cloudflare account.
+
+   ```sh
+   npx wrangler d1 create dashfall
+   npx wrangler d1 execute dashfall --remote --file=migrations/0001_rankings.sql
+   ```
+
+2. In the Pages project production settings, add a [D1 database binding](https://developers.cloudflare.com/pages/functions/bindings/) named **DB** pointing to **dashfall**.
+3. Under Variables and Secrets add **BOT_TOKEN** as an encrypted secret with the token from BotFather. Keep it out of Git and public files. Use separate credentials and a separate database for previews.
+4. Redeploy Pages after saving these settings. Launch via the bot, join, complete a run and open **Leaderboard**. Check both **Global** and your country. Without either setting, the API returns 503 and gameplay remains available.
+
+For a local Pages test, put a test bot token in the ignored `.dev.vars` file as `BOT_TOKEN=...`. Run `npx wrangler d1 execute dashfall --local --file=migrations/0001_rankings.sql` and `npx wrangler pages dev public --d1 DB=dashfall`. Ranked requests still require signed launch data. The automated tests use synthetic credentials.
 
 [Telegram Mini Apps](https://core.telegram.org/bots/webapps) · [Creating a bot](https://core.telegram.org/bots/features#creating-a-new-bot)
 
@@ -101,7 +126,7 @@ The Telegram build loads the official Web App script. Inside compatible clients 
 
 ## Development
 
-Use Node.js 20 or newer for these local commands. The published game itself runs in the browser.
+Use Node.js 22.16+ or 24+ for the tests, which use built-in SQLite. The published game itself runs in the browser.
 
 ```sh
 node --test tests/*.cjs
@@ -112,6 +137,9 @@ node tools/offline.cjs
 | --- | --- |
 | public/index.html and game.css | Responsive interface and Telegram SDK |
 | public/engine.js | 120 Hz simulation, spawning, jump physics, collisions and scoring |
+| public/ranks.js | Telegram leaderboard dialog and run submissions |
+| functions/api/ranks.js | Pages Function for authentication, run tickets and rankings |
+| migrations/0001_rankings.sql | D1 players, scores and ranking indexes |
 | public/game.js | Canvas renderer, input, Telegram controls, particles and synthesized sound |
 | public/assets/day.png and night.png | Matching 2304 × 256 routes, in three 768-pixel stretches |
 | public/assets/vik.png | 64 × 64 frames, four columns of idle, walk, run, jump and punch |

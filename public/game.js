@@ -10,6 +10,7 @@ let mode = 'loading', last = 0, residue = 0, age = 0, heroX = 0, ground = 0;
 let particles = [], shake = 0, flash = 0, routeIndex = 0, lastLife = -1;
 let best = 0, audio, sound = true, punching = new Set();
 const telegram = window.Telegram?.WebApp;
+const ranks = window.dashRanks;
 const isMini = telegram && telegram.platform && telegram.platform !== 'unknown';
 try {
   best = Math.max(0, Number(localStorage.getItem('vik.best')) || 0);
@@ -507,6 +508,7 @@ function setMode(next) {
   if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();
   clearKeys();mode=next;
   const title=next==='title',help=next==='help',over=next==='over',panel=help||over||next==='paused';
+  ranks?.mode(next);
   $('title').hidden=!title;
   $('cover').hidden=!panel;
   $('best').textContent='BEST  '+best+' m';
@@ -533,6 +535,7 @@ function play() {
   if(mode==='loading'||mode==='running')return;
   unlock();
   if(mode!=='paused'){
+    ranks?.start();
     run.reset();particles=[];shake=flash=age=0;
     note(392,523,.13);note(784,1046,.2,'square',.09);
   }
@@ -548,6 +551,7 @@ function finish(){
   flash=shake=0;
   note(392,262,.26,'triangle');note(262,131,.6,'triangle',.2,.11);
   setMode('over');
+  ranks?.finish(run.metres,run.coins);
 }
 function down(action,key){
   if(mode==='title')play();
@@ -567,6 +571,7 @@ function up(action,key){
 }
 const bindings={ArrowUp:'jump',Space:'jump',KeyW:'jump',KeyF:'punch',KeyX:'punch'};
 window.addEventListener('keydown',e=>{
+  if(ranks?.open)return;
   if(e.ctrlKey||e.altKey||e.metaKey||mode==='loading')return;
   if(bindings[e.code]||e.code==='KeyP'||e.code==='Escape'||e.code==='Enter'){
     if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
@@ -633,13 +638,15 @@ async function start(){
   drawTile($('coin').getContext('2d'),'items',0,0,0,0,26);
   $('loading').hidden=true;
   home();
+  ranks?.init();
   if(isMini) {
     tg('ready');tg('expand');tg('setHeaderColor','#101831');
     if(telegram.isVersionAtLeast('7.7'))tg('disableVerticalSwipes');
     tg('onEvent','deactivated',suspend);
     tg('onEvent','viewportChanged',resize);
     if(telegram.isVersionAtLeast('6.1'))telegram.BackButton.onClick(()=>{
-      if(mode==='running')suspend();else home();
+      if(ranks?.open)ranks.close();
+      else if(mode==='running')suspend();else home();
     });
   }
   requestAnimationFrame(tick);
