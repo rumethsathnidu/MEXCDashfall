@@ -57,69 +57,31 @@ Open the game from the Telegram bot menu. On first launch, choose Sri Lanka, Pak
 - A ranked run needs a network connection at start and finish. A new run replaces the previous ticket for that account. Failed submissions stay local and are not uploaded later. Reopen Telegram after 24 hours to refresh authentication.
 - The Worker checks signed launch data, single-use tickets, a two-hour run limit including pauses, maximum travel speed and a conservative coin limit. Plausible fabricated scores can still pass. For prize competitions, add authoritative gameplay verification and abuse controls.
 
-## Publish when ready
+## Deploy to the existing Cloudflare Worker
 
-Cloudflare Pages serves **public** and builds **functions/api/ranks.js** as a Worker. The standalone edition, SQL migrations, tests and tools stay outside the web root.
+The GitHub-connected Worker is **mexcdashfall**. Keep the project root at `/`, build command `exit 0`, and deploy command `npx wrangler deploy`. [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/binding/) serves `public/`. The Worker handles `/api/ranks`. Only the public directory is exposed as static files.
 
-### 1. Put the project on GitHub
+1. Open the existing **dashfall** D1 database in Cloudflare. In **Console**, run [the schema](migrations/0001_rankings.sql) if needed. It is safe to rerun. Check for both `players` and `scores` in Studio.
+2. Push the game, `worker.js`, `wrangler.jsonc`, `functions/` and `migrations/` to the connected production branch. The configuration binds **DB** to the existing database. If deploying to another account, change the Worker name and database ID first.
+3. Wait for a successful deployment. A static-only deployment disables runtime secrets and bindings. Uploading just the public folder skips the Worker script.
+4. In **mexcdashfall → Settings → Runtime variables and secrets**, add **BOT_TOKEN** as a **Secret** with your BotFather token, then deploy the change. Keep the token out of source control and build variables.
+5. Visit `/api/ranks` on the existing game domain. A browser GET should return HTTP 405 with “POST required.” This confirms routing only. In Telegram, join, finish a run, and check your rank under Global and your country. HTTP 503 on POST means a runtime binding or secret is missing.
 
-1. Sign in and [create a repository](https://github.com/new) named `mexc-dashfall`. A private repository works. Leave it empty.
-2. On the repository page, choose **uploading an existing file**. If the repository already has a README, use **Add file → Upload files**.
-3. Open the extracted MEXCDashfall folder on your computer. Drag the **public**, **functions**, **migrations**, **tools** and **tests** directories and **README.md** into the upload area. Leave out the offline HTML, the ZIP and any hidden files.
-4. Commit to **main**. Open the repository and confirm that you can find **public/index.html** directly under the top level.
+For local testing use a test token in the ignored `.dev.vars` file as `BOT_TOKEN=...`. Run `npx wrangler d1 execute DB --local --file=migrations/0001_rankings.sql` and `npx wrangler dev`. Ranked requests require signed launch data.
 
-[GitHub file upload instructions](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository)
+### Launch from Telegram
 
-### 2. Connect Cloudflare Pages
-
-1. Open [Cloudflare Workers & Pages](https://dash.cloudflare.com/) and choose **Create application**. Select the option to continue to **Pages**, then import an existing Git repository.
-2. Connect GitHub, grant access to the game repository, and select **mexc-dashfall**.
-3. Use these settings.
-
-| Setting | Value |
-| --- | --- |
-| Production branch | main |
-| Framework preset | None |
-| Root directory | Leave blank for repository root |
-| Build command | `exit 0` |
-| Build output directory | `public` |
-| Build environment variables | None |
-
-4. Select **Save and Deploy**. Copy the production HTTPS address ending in **.pages.dev**. Open it in a browser and check the Play button. Use this stable address for Telegram. Future pushes to main redeploy the game.
-5. A private source repository still produces a publicly reachable game unless you separately restrict access.
-
-[Cloudflare static HTML](https://developers.cloudflare.com/pages/framework-guides/deploy-anything/) · [Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/)
-
-### 3. Launch from Telegram
-
-1. Open the verified [@BotFather](https://t.me/BotFather). Use your existing bot or send `/newbot` and follow the prompts. Keep the token private. Complete the D1 setup below before testing ranked runs.
-2. Send `/setmenubutton`, choose the bot, supply the production HTTPS address and use **Play MEXC Dashfall** as the button label.
+1. Open the verified [@BotFather](https://t.me/BotFather). Use your existing bot or send `/newbot` and follow the prompts. Keep the token private. Complete the D1 setup above before testing ranked runs.
+2. Send `/setmenubutton`, choose the bot, supply the Worker’s production HTTPS address and use **Play MEXC Dashfall** as the button label.
 3. To add a profile launch button too, go to `/mybots`, choose the bot, then **Bot Settings → Configure Mini App**. Enable the main Mini App and supply the same address. The exact wording can vary by Telegram client.
 4. Open your bot's chat, start it if prompted and use the new menu button. Check Jump, Punch, Pause and Resume. Check that returning from another app pauses an active run.
 5. If you configured a main Mini App, test the link `https://t.me/YOUR_BOT_USERNAME?startapp` after replacing the username without the @.
 
 The Telegram build loads the official Web App script. Inside compatible clients it expands the view, handles the Telegram back button, requests haptics, and disables vertical swipes during play. The Worker verifies [Telegram launch data](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app) using the bot token.
 
-### 4. Enable D1 rankings
-
-1. Create a Cloudflare D1 database named `dashfall`. Run [the schema](migrations/0001_rankings.sql) in its SQL console. Alternatively, use the following commands from the repository root while signed in to the same Cloudflare account.
-
-   ```sh
-   npx wrangler d1 create dashfall
-   npx wrangler d1 execute dashfall --remote --file=migrations/0001_rankings.sql
-   ```
-
-2. In the Pages project production settings, add a [D1 database binding](https://developers.cloudflare.com/pages/functions/bindings/) named **DB** pointing to **dashfall**.
-3. Under Variables and Secrets add **BOT_TOKEN** as an encrypted secret with the token from BotFather. Keep it out of Git and public files. Use separate credentials and a separate database for previews.
-4. Redeploy Pages after saving these settings. Launch via the bot, join, complete a run and open **Leaderboard**. Check both **Global** and your country. Without either setting, the API returns 503 and gameplay remains available.
-
-For a local Pages test, put a test bot token in the ignored `.dev.vars` file as `BOT_TOKEN=...`. Run `npx wrangler d1 execute dashfall --local --file=migrations/0001_rankings.sql` and `npx wrangler pages dev public --d1 DB=dashfall`. Ranked requests still require signed launch data. The automated tests use synthetic credentials.
-
-[Telegram Mini Apps](https://core.telegram.org/bots/webapps) · [Creating a bot](https://core.telegram.org/bots/features#creating-a-new-bot)
-
 ### Troubleshooting
 
-- **404 on Cloudflare** — Check that the output directory points to the folder containing index.html. If you uploaded a wrapper directory by mistake, set the root directory to MEXCDashfall.
+- **404 on Cloudflare** — Check that Wrangler runs in the directory containing wrangler.jsonc and that public/index.html exists.
 - **Missing artwork** — Keep the lowercase filenames and the whole public/assets folder together. Verify that the production address followed by `/assets/vik.png` opens the sprite sheet.
 - **Old build in Telegram** — Confirm the latest deployment succeeded, then close and reopen the Mini App. Check that the bot uses the production address.
 - **No sound** — Unmute the top-right speaker and tap a game control. Some devices require a touch before playing audio.
@@ -138,7 +100,7 @@ node tools/offline.cjs
 | public/index.html and game.css | Responsive interface and Telegram SDK |
 | public/engine.js | 120 Hz simulation, spawning, jump physics, collisions and scoring |
 | public/ranks.js | Telegram leaderboard dialog and run submissions |
-| functions/api/ranks.js | Pages Function for authentication, run tickets and rankings |
+| functions/api/ranks.js | Shared handler for authentication, run tickets and rankings |
 | migrations/0001_rankings.sql | D1 players, scores and ranking indexes |
 | public/game.js | Canvas renderer, input, Telegram controls, particles and synthesized sound |
 | public/assets/day.png and night.png | Matching 2304 × 256 routes, in three 768-pixel stretches |
@@ -147,6 +109,6 @@ node tools/offline.cjs
 | public/assets/strikes.png | Nine 64 × 64 attack poses in the same order, left to right across three rows |
 | public/assets/boosts.png | Four 64 × 64 pickup icons in a 2 × 2 grid, heart and shield above magnet and fire fist |
 | public/assets/items.png | Spinning logo coin, fireball, hearts and platform tiles |
-| public/_headers | Cloudflare Pages response headers |
+| public/_headers | Static asset response headers |
 
 The terrain surface is at y = 232 in the map artwork. The backgrounds scroll at 30.5% of the ground speed. The lighting cycle is 36 seconds with nine-second dusk and dawn fades. The route and clock advance independently. Tune the simulation in engine.js and regenerate the offline file after editing the public directory.

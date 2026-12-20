@@ -136,3 +136,15 @@ test('Telegram UI joins, submits and renders the verified personal rank',async t
   await elements.scope.onchange();
   assert.equal(elements.entries.children.length,0);
 });
+
+test('Worker routes the leaderboard separately from static game assets',async()=>{
+  const {default:worker}=await import('../worker.js');
+  const env={ASSETS:{fetch:req=>new Response(new URL(req.url).pathname)}};
+  const get=path=>worker.fetch(new Request('https://game.example'+path),env);
+  assert.equal(await (await get('/')).text(),'/');
+  assert.equal(await (await get('/game.js')).text(),'/game.js');
+  assert.equal((await get('/api/ranks')).status,405);
+  assert.equal((await get('/api/unknown')).status,404);
+  const post=new Request('https://game.example/api/ranks',{method:'POST'});
+  assert.equal((await worker.fetch(post,env)).status,503);
+});
