@@ -55,6 +55,7 @@ function resize() {
   ground = 232 + Math.round((screen.height-256)*.78);
   heroX = Math.round(screen.width * (portrait ? .23 : .205));
   ctx.imageSmoothingEnabled=false;
+  logo(portrait && screen.height>=335);
   if (mode!=='loading') render();
 }
 function drawTile(g,src,column,row,x,y,size) {
@@ -396,20 +397,31 @@ function label(id,text,color){
     for(let x=0;x<5;x++)if(bits&(16>>x))g.fillRect(Math.round(left)+k*13+x*2,y*2,2,2);
   }));
 }
-function logo(){
-  const g=$('logo').getContext('2d');
-  const glyphs = [
-    [99,99,99,99,99,54,54,28,28], [63,63,12,12,12,12,12,63,63],
-    [99,102,108,120,120,124,110,103,99],
-    [63,127,96,124,62,7,3,127,126], [28,62,119,99,99,127,127,99,99],
-    [62,127,99,96,111,111,99,127,62], [28,62,119,99,99,127,127,99,99]
-  ];
+const titleLetters={
+  M:[99,119,127,127,107,99,99,99,99], E:[127,127,96,126,126,96,96,127,127],
+  X:[99,99,54,62,28,62,54,99,99], C:[62,127,99,96,96,96,99,127,62],
+  D:[124,126,103,99,99,99,103,126,124], A:[28,62,119,99,99,127,127,99,99],
+  S:[63,127,96,124,62,7,3,127,126], H:[99,99,99,127,127,99,99,99,99],
+  F:[127,127,96,126,126,96,96,96,96], L:[96,96,96,96,96,96,96,127,127]
+};
+function logo(stacked){
+  const canvas=$('logo'),g=canvas.getContext('2d');
+  const [brand,name]=document.title.toUpperCase().split(' ');
+  const stride=33,gap=12;
+  canvas.width=(stacked ? name.length : brand.length+name.length)*stride+6+(stacked?0:gap);
+  canvas.height=stacked?98:48;
+  const glyphs=[];
+  for(const [word,white,x0,y0] of [
+    [brand,true,stacked?(name.length-brand.length)*stride/2:0,0],
+    [name,false,stacked?0:brand.length*stride+gap,stacked?50:0]
+  ]){
+    [...word].forEach((ch,i)=>glyphs.push({rows:titleLetters[ch],white,x0:x0+i*stride,y0}));
+  }
   for(const pass of [0,1,2,3]){
-    glyphs.forEach((rows,k)=>rows.forEach((mask,y)=>{
+    glyphs.forEach(({rows,white,x0,y0})=>rows.forEach((mask,y)=>{
       for(let x=0;x<7;x++){
         if(!(mask&(64>>x)))continue;
-        const px=[4,37,67,110,143,176,209][k]+4*x+Math.floor((9-y)/3),py=3+y*4;
-        const white=k<3;
+        const px=4+x0+4*x+Math.floor((9-y)/3),py=3+y0+y*4;
         if(pass===0){g.fillStyle='#090e26';g.fillRect(px-3,py-3,10,15)}
         if(pass===1){g.fillStyle=white?'#1456af':'#a7361c';g.fillRect(px,py+4,4,5)}
         if(pass===2){g.fillStyle=white?(y<5?'#ffffff':'#acf0ff'):(y<5?'#ffe441':'#ffad25');g.fillRect(px,py,4,4)}
@@ -594,7 +606,7 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 async function start(){
-  resize();logo();soundButton();
+  resize();soundButton();
   label('playLabel','PLAY','#291732');label('jumpLabel','JUMP','#ffffff');label('fistLabel','PUNCH','#ffffff');
   await Promise.all(['day','night','vik','enemies','items','strikes','boosts'].map(async id=>{
     const img=new Image();
@@ -620,7 +632,7 @@ async function start(){
 }
 start().catch(e=>{
   $('loading').hidden=false;
-  $('loading').textContent='Could not load Vik Saga. Reload to retry.';
+  $('loading').textContent='Could not load MEXC Dashfall. Reload to retry.';
   console.error(e);
 });
 })();

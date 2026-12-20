@@ -25,7 +25,8 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
     elements[id]={getContext:()=>graphics,setAttribute:noop,addEventListener:noop,
       classList:{add:noop,remove:noop},parentElement:{addEventListener:noop}};
   }
-  const document={getElementById:id=>elements[id],addEventListener:noop,body:{clientHeight:790},
+  const document={title:get('index.html').match(/<title>([^<]+)<\/title>/)[1],
+    getElementById:id=>elements[id],addEventListener:noop,body:{clientHeight:790},
     documentElement:{style:{setProperty:noop}}};
   const webApp={platform:'ios',isVersionAtLeast:()=>true,ready:()=>calls.push('ready'),
     expand:()=>calls.push('expand'),disableVerticalSwipes:()=>calls.push('swipes'),
@@ -40,6 +41,13 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(calls,['ready','expand','swipes']);
   assert.equal(elements.scene.width,320);
+  assert.equal(document.title,'MEXC Dashfall');
+  assert.equal(elements.logo.height,98);
+  app.window.innerWidth=1100;
+  handlers.resize();
+  assert.equal(elements.logo.height,48);
+  app.window.innerWidth=390;
+  handlers.resize();
   elements.pause.onclick();elements.guide.onclick();
   for(let i=0;i<9;i++){
     assert(elements.foeName.textContent.includes((i+1)+'/9'));

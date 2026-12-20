@@ -1,10 +1,10 @@
-# Vik Saga
+# MEXC Dashfall
 
 Mr Vik runs across Sri Lanka, Pakistan and Bangladesh in one continuous loop. The game is a static Telegram Mini App. The standalone edition works without Telegram or a network connection.
 
 ## Play locally
 
-Open **Vik-Saga.html** in a desktop browser and press **Play**. If you only have the source repository, run `node tools/offline.cjs` from the project folder to create the standalone edition. No package installation is needed.
+Open **MEXC-Dashfall.html** in a desktop browser and press **Play**. If you only have the source repository, run `node tools/offline.cjs` from the project folder to create the standalone edition. No package installation is needed.
 
 | Action | Phone | Keyboard |
 | --- | --- | --- |
@@ -53,9 +53,9 @@ Only the **public** directory is deployed. The standalone edition, tests and sou
 
 ### 1. Put the project on GitHub
 
-1. Sign in and [create a repository](https://github.com/new) named `vik-saga`. A private repository works. Leave it empty.
+1. Sign in and [create a repository](https://github.com/new) named `mexc-dashfall`. A private repository works. Leave it empty.
 2. On the repository page, choose **uploading an existing file**. If the repository already has a README, use **Add file → Upload files**.
-3. Open the extracted VikSaga folder on your computer. Drag the **public**, **tools** and **tests** directories and **README.md** into the upload area. Leave out the offline HTML, the ZIP and any hidden files.
+3. Open the extracted MEXCDashfall folder on your computer. Drag the **public**, **tools** and **tests** directories and **README.md** into the upload area. Leave out the offline HTML, the ZIP and any hidden files.
 4. Commit to **main**. Open the repository and confirm that you can find **public/index.html** directly under the top level.
 
 [GitHub file upload instructions](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository)
@@ -63,7 +63,7 @@ Only the **public** directory is deployed. The standalone edition, tests and sou
 ### 2. Connect Cloudflare Pages
 
 1. Open [Cloudflare Workers & Pages](https://dash.cloudflare.com/) and choose **Create application**. Select the option to continue to **Pages**, then import an existing Git repository.
-2. Connect GitHub, grant access to the game repository, and select **vik-saga**.
+2. Connect GitHub, grant access to the game repository, and select **mexc-dashfall**.
 3. Use these settings.
 
 | Setting | Value |
@@ -83,7 +83,7 @@ Only the **public** directory is deployed. The standalone edition, tests and sou
 ### 3. Launch from Telegram
 
 1. Open the verified [@BotFather](https://t.me/BotFather). Use your existing bot or send `/newbot` and follow the prompts. Keep the token private. The game has no need for a token in its files or Cloudflare settings.
-2. Send `/setmenubutton`, choose the bot, supply the production HTTPS address and use **Play Vik Saga** as the button label.
+2. Send `/setmenubutton`, choose the bot, supply the production HTTPS address and use **Play MEXC Dashfall** as the button label.
 3. To add a profile launch button too, go to `/mybots`, choose the bot, then **Bot Settings → Configure Mini App**. Enable the main Mini App and supply the same address. The exact wording can vary by Telegram client.
 4. Open your bot's chat, start it if prompted and use the new menu button. Check Jump, Punch, Pause and Resume. Check that returning from another app pauses an active run.
 5. If you configured a main Mini App, test the link `https://t.me/YOUR_BOT_USERNAME?startapp` after replacing the username without the @.
@@ -94,7 +94,7 @@ The Telegram build loads the official Web App script. Inside compatible clients 
 
 ### Troubleshooting
 
-- **404 on Cloudflare** — Check that the output directory points to the folder containing index.html. If you uploaded a wrapper directory by mistake, set the root directory to VikSaga.
+- **404 on Cloudflare** — Check that the output directory points to the folder containing index.html. If you uploaded a wrapper directory by mistake, set the root directory to MEXCDashfall.
 - **Missing artwork** — Keep the lowercase filenames and the whole public/assets folder together. Verify that the production address followed by `/assets/vik.png` opens the sprite sheet.
 - **Old build in Telegram** — Confirm the latest deployment succeeded, then close and reopen the Mini App. Check that the bot uses the production address.
 - **No sound** — Unmute the top-right speaker and tap a game control. Some devices require a touch before playing audio.
