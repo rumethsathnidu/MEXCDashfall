@@ -66,7 +66,7 @@ async function finish(db,id,body,now) {
   const seconds = (now-run.started)/1000 + 2;
   const ramp = Math.min(seconds,64/.62);
   const maxMetres = (140*ramp+.31*ramp*ramp+204*(seconds-ramp))/10;
-  // Opening pickups plus at most 8 coins, one KO and a spare heart per section.
+  // Allow 18 coins per 35 m. Even a pair with a spare heart pays at most 22 over 51.2 m.
   if(seconds>7202 || metres>Math.ceil(maxMetres) || coins>35+18*Math.floor(metres/35))
     return error('Score outside game limits.');
   // Check the ticket again inside the transaction so only one finish can win.

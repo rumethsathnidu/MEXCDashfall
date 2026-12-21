@@ -188,3 +188,51 @@ test('new sections move exactly once with the rest of the route',()=>{
   assert.equal(s.pickups,original);
   assert(Math.abs(s.pickups[0].x+s.travel-967)<1e-8);
 });
+
+test('pairs unlock by route distance, get more frequent and reset on restart',()=>{
+  const s=empty();
+  function spawn(metres){
+    s.next=900;
+    s.travel=metres*10-s.next;
+    const before=s.mobs.length;
+    s.section();
+    return s.mobs.length-before;
+  }
+  assert.equal(spawn(199),1);
+  for(const [start,interval] of [[200,5],[600,4],[1000,3],[1600,2]]){
+    s.reset();
+    for(let i=0;i<=interval;i++){
+      assert.equal(spawn(start+i*50),i%interval===0 ? 2 : 1);
+    }
+  }
+  s.reset();
+  assert.equal(spawn(125),1);
+  assert.equal(spawn(200),2);
+});
+
+test('every pair can be double-jumped at unlock speed and top speed',()=>{
+  for(const [metres,count,startTime] of [[200,4,11],[600,8,37],[1800,8,110]]){
+    const seen=new Set();
+    for(let i=0;i<count;i++)for(const phase of [0,.25,.5,.75]){
+      const s=empty();
+      s.next=310;
+      s.travel=metres*10-s.next;
+      s.time=startTime;
+      const rolls=[(i+.5)/count,phase,.75-phase];
+      s.random=()=>rolls.shift();
+      s.section();
+      s.next=1e7;
+      const pair=s.mobs.map(m=>m.move.name).join('+');
+      seen.add(pair);
+      assert.equal(s.mobs.length,2);
+      for(let j=0;j<360 && s.mobs[0].state==='patrol';j++)step(s);
+      assert.equal(s.mobs[0].state,'tell');
+      step(s,40);
+      s.jump();step(s,72);s.jump();step(s,420);
+      assert.equal(s.lives,3,pair+' at '+metres+' m');
+      assert.equal(s.events.filter(e=>e.type==='charge').length,2);
+      assert.equal(s.mobs.length+s.balls.length,0);
+    }
+    assert.equal(seen.size,count);
+  }
+});

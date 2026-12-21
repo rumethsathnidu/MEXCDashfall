@@ -36,6 +36,8 @@ Collect a glowing item to activate it. Timers appear in the upper left of the sc
 
 Choose **? → Enemies** on the title screen or **Pause → Enemies** during a run. Use the arrows to preview each attack. Enemies patrol back and forth until they spot Mr Vik. A red **!** warns you before they strike.
 
+After 200 m, two enemies can appear together. Watch for the high arc of coins and save your second jump for the enemy behind the first. Pairs appear every fifth encounter at first, every fourth from 600 m, every third from 1,000 m and every other encounter from 1,600 m. From 600 m, a cobra can also have a fireball, bouncing spark or frog's tongue coming up behind it.
+
 | Enemy | How to get past it |
 | --- | --- |
 | Cobra | Jump as it coils or punch during the lunge to avoid its bite. |

@@ -13,6 +13,9 @@ const MOVES = [
   {name:'spark',   patrol:25, range:222, tell:.4},
   {name:'roll',    patrol:22, range:173, tell:.42}
 ];
+// Lead and follow-up enemy kinds. Keep ranged attacks behind a low target.
+const PAIRS = [[0,8], [1,3], [8,3], [1,6]];
+const LATE_PAIRS = [...PAIRS, [0,7], [0,2], [0,4], [5,8]];
 // Most steps remove nothing. Keep array identities and collision order stable.
 function prune(items,expired) {
   for(let i=items.length-1;i>=0;i--){
@@ -36,6 +39,7 @@ class Run {
     this.splash = this.barrier = this.magnet = this.blaze = 0;
     this.bonuses = [];
     this.sectionCount = 0;
+    this.lastPair = -Infinity;
     this.speed = 140;
     this.height = this.velocity = this.shield = this.attack = this.cooldown = 0;
     this.jumpBuffer = this.punchBuffer = 0;
@@ -82,9 +86,10 @@ class Run {
     }
   }
   platform(x, h, count) { this.blocks.push({x, h, width:count*32}); }
-  enemy(x, kind, h = 0) {
+  enemy(x, kind, h = 0, patrolLimit = h ? 18 : Infinity) {
     const phase=this.random()*4;
     this.mobs.push({x,h,base:h,kind,phase,state:'patrol',age:0,offset:0,
+      radius:Math.min(patrolLimit,MOVES[kind].patrol),
       move:MOVES[kind],facing:-1,charge:0,tongue:0,fired:false});
   }
   bonus(x,h,type) { this.bonuses.push({x,h,type}); }
@@ -113,8 +118,33 @@ class Run {
     return this.bag.pop();
   }
   section() {
+    // Generate ahead of the camera, using the score where this section starts.
+    const x=this.next, metres=(this.travel+x)/10;
+    const interval=metres>=1600 ? 2 : metres>=1000 ? 3 : metres>=600 ? 4 : 5;
+    if (metres>=200 && this.sectionCount-this.lastPair>=interval) {
+      this.lastPair=this.sectionCount;
+      const pairs=metres>=600 ? LATE_PAIRS : PAIRS;
+      const [lead,follow]=pairs[Math.floor(this.random()*pairs.length)];
+      // Short patrols keep both silhouettes separate under the double-jump arc.
+      this.enemy(x+130,lead,0,12);
+      this.enemy(x+222,follow,0,12);
+      this.line(x+80,65,7,77);
+      this.next+=450;
+    } else {
+      this.singleSection(x);
+    }
+    // Alternate ground and jumping rewards, always visible between encounters.
+    if (this.sectionCount%2===0) {
+      const n=this.sectionCount/2;
+      const type=['blaze','heart','barrier','magnet','heart'][n%5];
+      this.bonus(this.next-56,[92,30,136,78][n%4],type);
+      this.next+=62;
+    }
+    this.sectionCount++;
+  }
+  singleSection(x) {
     // Keep each encounter readable at the maximum running speed.
-    const x = this.next, kind = this.nextKind();
+    const kind = this.nextKind();
     let pattern = Math.floor(this.random()*5);
     if (pattern === this.lastPattern) pattern = (pattern+1)%5;
     this.lastPattern = pattern;
@@ -157,14 +187,6 @@ class Run {
       this.line(x+224, 26, 3);
       this.next += 410;
     }
-    // Alternate ground and jumping rewards, always visible between encounters.
-    if (this.sectionCount%2===0) {
-      const n=this.sectionCount/2;
-      const type=['blaze','heart','barrier','magnet','heart'][n%5];
-      this.bonus(this.next-56,[92,30,136,78][n%4],type);
-      this.next+=62;
-    }
-    this.sectionCount++;
   }
   hurt(source='contact') {
     if (this.shield>0 || this.barrier>0 || !this.lives) return;
@@ -183,8 +205,7 @@ class Run {
     if(m.state==='patrol'){
       // Increment the oscillating offset in world coordinates, independent of scrolling.
       const theta=m.phase*1.57+m.age*(kind===8?5:7);
-      const radius=m.base?Math.min(18,move.patrol):move.patrol;
-      const next=radius*Math.sin(theta)*Math.min(1,m.age*3);
+      const next=m.radius*Math.sin(theta)*Math.min(1,m.age*3);
       m.facing=next>m.offset?1:-1;
       m.x+=next-m.offset;
       m.offset=next;
