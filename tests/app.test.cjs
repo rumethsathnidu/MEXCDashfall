@@ -80,6 +80,7 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   app.window.innerWidth=390;
   handlers.resize();
   elements.pause.onclick();elements.guide.onclick();
+  assert.equal(elements.credit.hidden,true);
   for(let i=0;i<9;i++){
     assert(elements.foeName.textContent.includes((i+1)+'/9'));
     for(let t=0;t<3200;t+=50)frame(i*3300+t+1);
@@ -110,6 +111,7 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   handlers.deactivated();
   assert.equal(music.paused,true);
   assert.equal(elements.heading.textContent,'Paused');
+  assert.equal(elements.credit.hidden,true);
   elements.action.onclick();
   assert.equal(music.paused,false);
   handlers.back();
@@ -119,8 +121,19 @@ test('Telegram lifecycle, mobile input, menu, automatic pause and restart',async
   elements.play.onclick();
   for(let t=100;t<18000;t+=50)frame(t);
   assert.equal(elements.heading.textContent,'Game over');
+  assert.equal(elements.credit.hidden,false);
+  const href=get('index.html').match(/id="creator" href="([^"]+)"/)[1];
+  assert.equal(href,'https://x.com/MaximusMEXC');
+  let opened,prevented=false;
+  webApp.openLink=url=>opened=url;
+  handlers.keydown({code:'Enter',target:elements.creator});
+  elements.creator.onclick({currentTarget:{href},preventDefault:()=>prevented=true});
+  assert.equal(opened,href);
+  assert(prevented);
+  assert.equal(elements.credit.hidden,false);
   assert.equal(music.paused,true);
   elements.action.onclick();
+  assert.equal(elements.credit.hidden,true);
   assert.equal(elements.coins.textContent,'0');
   assert.equal(elements.distance.textContent,'0 m');
   assert.equal(elements.cover.hidden,true);

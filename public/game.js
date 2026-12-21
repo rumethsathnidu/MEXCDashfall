@@ -585,6 +585,7 @@ function setMode(next) {
   ranks?.mode(next);
   $('title').hidden=!title;
   $('cover').hidden=!panel;
+  $('credit').hidden=!over;
   $('best').textContent='BEST  '+best+' m';
   $('symbol').setAttribute('d',title?'M6 7V4h12v8h-4v3h-4v-6h5V7zM10 17h4v4h-4z':panel?'M5 3L21 12 5 21Z':'M5 4h5v16H5zM14 4h5v16h-5z');
   $('pause').setAttribute('aria-label',title?'How to play':panel?(over?'Restart':'Play'):'Pause');
@@ -644,6 +645,7 @@ function up(action,key){
 const bindings={ArrowUp:'jump',Space:'jump',KeyW:'jump',KeyF:'punch',KeyX:'punch'};
 window.addEventListener('keydown',e=>{
   if(ranks?.open || panel.open)return;
+  if(e.code==='Enter' && e.target===$('creator'))return;
   if(e.ctrlKey||e.altKey||e.metaKey||mode==='loading')return;
   if(bindings[e.code]||e.code==='KeyP'||e.code==='Escape'||e.code==='Enter'){
     if((e.code==='Enter'||e.code==='Space') && e.target.tagName==='BUTTON' &&
@@ -670,6 +672,13 @@ screen.parentElement.addEventListener('pointerdown',e=>{
 $('play').onclick=$('action').onclick=play;
 $('pause').onclick=pause;
 $('home').onclick=home;
+$('creator').onclick=e=>{
+  if(!isMini || !telegram.openLink)return;
+  try{
+    telegram.openLink(e.currentTarget.href);
+    e.preventDefault();
+  }catch{} // Let the regular link open in clients without external link support.
+};
 $('mixer').onclick=()=>{
   if(mode==='loading')return;
   if(mode==='running')suspend();

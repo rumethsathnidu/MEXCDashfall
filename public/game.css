@@ -51,6 +51,8 @@ h1{font-size:clamp(19px,3vw,30px);line-height:1;margin:0 0 13px;letter-spacing:-
 p{font-size:clamp(12px,1.4vw,15px);line-height:1.43;margin:8px 0;font-weight:550;color:#d0defb}
 p b{color:var(--teal);font-family:inherit}
 strong{color:#ffd047}
+#credit{margin:12px 0 0;font-size:13px;color:#adbedf}
+#creator{color:var(--teal);font-weight:800;text-underline-offset:3px;padding:5px 0}
 #summary{line-height:1.6;color:#dbe8ff}
 .actions{justify-content:center;gap:12px;margin:16px auto 4px}
 .back{padding:0 18px}
