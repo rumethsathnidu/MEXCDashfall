@@ -15,9 +15,11 @@ async function authenticate(raw,token,now) {
   const secret = await crypto.subtle.sign('HMAC',await key(encode('WebAppData'),'sign'),encode(token));
   const signature = Uint8Array.from(hash.match(/../g),hex=>parseInt(hex,16));
   if(!await crypto.subtle.verify('HMAC',await key(secret,'verify'),signature,encode(data))) return;
-  const user = JSON.parse(params.get('user'));
+  let user;
+  try { user=JSON.parse(params.get('user')); } catch { return; }
   if(!Number.isSafeInteger(user?.id) || user.id<=0) return;
-  return {id:String(user.id),name:Array.from(user.first_name || 'Runner').slice(0,28).join('')};
+  const name=typeof user.first_name==='string' ? user.first_name.trim() : '';
+  return {id:String(user.id),name:Array.from(name || 'Runner').slice(0,28).join('')};
 }
 
 function periods(now) {
@@ -36,16 +38,20 @@ async function board(db,id,body,now) {
   const filter = 's.period=?'+(country?' AND s.country=?':'');
   const args = [periods(now)[period]];
   if(country) args.push(country);
+  // Separate ranges let SQLite seek into the existing ranking indexes.
+  const sameBoard="s.period=me.period"+(country?" AND s.country=me.country":"");
+  const countAhead=condition=>`(SELECT COUNT(*) FROM scores s WHERE ${sameBoard} AND ${condition})`;
   const [profile,top,personal] = await db.batch([
     db.prepare('SELECT country FROM players WHERE id=?').bind(id),
     db.prepare(`SELECT p.name,s.country,s.metres,s.coins,s.player=? AS mine
       FROM scores s JOIN players p ON p.id=s.player WHERE ${filter}
       ORDER BY s.metres DESC,s.coins DESC,s.achieved,s.player LIMIT 100`).bind(id,...args),
-    db.prepare(`SELECT me.metres,me.coins,1+(SELECT COUNT(*) FROM scores s WHERE ${filter}
-      AND (s.metres>me.metres OR (s.metres=me.metres AND s.coins>me.coins)
-        OR (s.metres=me.metres AND s.coins=me.coins AND (s.achieved,s.player)<(me.achieved,me.player))))
+    db.prepare(`SELECT me.metres,me.coins,1
+      + ${countAhead('s.metres>me.metres')}
+      + ${countAhead('s.metres=me.metres AND s.coins>me.coins')}
+      + ${countAhead('s.metres=me.metres AND s.coins=me.coins AND (s.achieved,s.player)<(me.achieved,me.player)')}
       AS rank FROM scores me WHERE me.period=? AND me.player=? ${country?'AND me.country=?':''}`)
-      .bind(...args,args[0],id,...args.slice(1))
+      .bind(args[0],id,...args.slice(1))
   ]);
   return reply({country:profile.results[0]?.country || null,rows:top.results,me:personal.results[0] || null});
 }
@@ -79,14 +85,40 @@ async function finish(db,id,body,now) {
 export async function onRequest({request,env}) {
   if(request.method!=='POST') return error('POST required.',405);
   if(!env.DB || !env.BOT_TOKEN) return error('Rankings are offline.',503);
-  if(!request.headers.get('content-type')?.startsWith('application/json') ||
-     Number(request.headers.get('content-length'))>12000) return error('Invalid request.');
-  const body = await request.json().catch(()=>null);
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json' ||
+     !request.body) return error('Invalid request.');
+  // Streamed requests may omit Content-Length.
+  const limit=12000;
+  if(Number(request.headers.get('content-length'))>limit)return error('Request too large.',413);
+  const reader=request.body.getReader();
+  const decoder=new TextDecoder();
+  let raw='',size=0,body;
+  try {
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>limit){
+        reader.cancel().catch(()=>{});
+        return error('Request too large.',413);
+      }
+      raw+=decoder.decode(value,{stream:true});
+    }
+    body=JSON.parse(raw+decoder.decode());
+  }catch{return error('Invalid request.')}
   const now = Date.now();
   const user = await authenticate(body?.initData,env.BOT_TOKEN,now);
   if(!user) return error('Reopen the game in Telegram to sign in.',401);
   const db = env.DB;
   const {id,name} = user;
+  try {
+    return await dispatch(db,id,name,body,now);
+  }catch{
+    return error('Rankings temporarily unavailable. Try again later.',503);
+  }
+}
+
+async function dispatch(db,id,name,body,now){
   switch(body.action) {
     case 'board': return board(db,id,body,now);
     case 'join':

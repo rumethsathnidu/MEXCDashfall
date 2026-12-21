@@ -6,7 +6,7 @@
   const flags = {LK:'🇱🇰',PK:'🇵🇰',BD:'🇧🇩'};
   // Only a local preference. The Worker derives identity from signed initData.
   const pref = 'vik.ranked.'+tg?.initDataUnsafe?.user?.id;
-  let choice, mode, revision=0, current, pending=Promise.resolve();
+  let choice, mode, revision=0, current, pending=Promise.resolve(), joining=false;
   try { choice=localStorage.getItem(pref); } catch {}
   function choose(value) {
     choice=value;
@@ -20,7 +20,8 @@
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action,...data,initData:tg.initData}),signal:controller.signal
       });
-      const result=await response.json();
+      const result=await response.json().catch(()=>null);
+      if(!result)throw new Error('Rankings unavailable. Try again later.');
       if(!response.ok) throw new Error(result.error || 'Rankings unavailable.');
       return result;
     } finally { clearTimeout(timer); }
@@ -51,24 +52,39 @@
         board.open?tg.BackButton.show():tg.BackButton.hide();
     } catch {}
   }
+  function lockJoin(busy){
+    joining=busy;
+    for(const id of ['team','scope','period','local'])$(id).disabled=busy;
+    $('join').disabled=busy || !$('team').value;
+  }
   async function load(join=false) {
+    if(joining)return;
     const version=++revision;
+    const country=$('team').value;
+    const filters={period:$('period').value,country:$('scope').value};
     $('entries').replaceChildren();
-    $('standing').textContent='Loading rankings…';
-    $('join').disabled=true;
-    $('scope').disabled=$('period').disabled=$('local').disabled=join;
+    $('standing').textContent=join?'Joining…':'Loading rankings…';
+    if(join)lockJoin(true);
     try {
-      await pending;
-      const data=join ? await api('join',{country:$('team').value})
-        : await api('board',{period:$('period').value,country:$('scope').value});
-      if(version===revision)show(data);
-    } catch(e) {
-      if(version===revision)$('standing').textContent=e.message || 'Rankings unavailable.';
-    } finally {
-      if(version===revision){
-        $('scope').disabled=$('period').disabled=$('local').disabled=false;
-        $('join').disabled=!$('team').value;
+      if(join){
+        // Keep the submitted choice even if the dialog closes before D1 responds.
+        const result=api('join',{country});
+        pending=result.then(()=>choose('yes'),()=>{});
+        const data=await result;
+        if(board.open)show(data);
+      }else{
+        await pending;
+        if(version!==revision)return;
+        const data=await api('board',filters);
+        if(version===revision)show(data);
       }
+    } catch(e) {
+      if(board.open && (join || version===revision)){
+        $('standing').textContent=e.name==='AbortError' || e.name==='TypeError'
+          ? 'Cannot reach rankings. Check your connection and try again.' : e.message;
+      }
+    } finally {
+      if(join)lockJoin(false);
     }
   }
   function openBoard() {
@@ -85,7 +101,7 @@
   board.onclose=()=>{revision++;backButton()};
   $('ranks').onclick=$('results').onclick=openBoard;
   $('scope').onchange=$('period').onchange=()=>load();
-  $('team').onchange=()=>{$('join').disabled=!$('team').value};
+  $('team').onchange=()=>{$('join').disabled=joining || !$('team').value};
   $('join').onclick=()=>{
     $('scope').value='';
     $('period').value='all';
@@ -97,7 +113,7 @@
     close(){board.close()},
     init(){
       $('ranks').hidden=false;
-      if(tg?.initData && !choice) openBoard();
+      if(tg?.initData && !choice && board.showModal) openBoard();
     },
     mode(next){
       mode=next;
@@ -106,9 +122,9 @@
     },
     start(){
       current=null;
-      if(!tg?.initData || choice!=='yes')return;
+      if(!tg?.initData || (!joining && choice!=='yes'))return;
       // Serialize retries/restarts so a new ticket cannot replace a pending finish.
-      pending=pending.then(()=>api('start')).catch(()=>null);
+      pending=pending.then(()=>choice==='yes'?api('start'):null).catch(()=>null);
       current=pending;
     },
     finish(metres,coins){

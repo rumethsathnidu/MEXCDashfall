@@ -169,3 +169,22 @@ test('a real route spawns all four bonus types and all nine species',()=>{
   }
   assert.equal(bonuses.size,4);assert.equal(kinds.size,9);
 });
+
+test('a single coin has a finite height and can be collected',()=>{
+  const s=empty();
+  s.line(10,23,1);
+  assert.equal(s.pickups[0].h,23);
+  step(s);
+  assert.equal(s.coins,1);
+});
+test('new sections move exactly once with the rest of the route',()=>{
+  const s=empty();
+  s.next=900;
+  s.bag=[2];
+  step(s);
+  assert.equal(s.pickups[0].x+s.travel,967);
+  const original=s.pickups;
+  step(s,50);
+  assert.equal(s.pickups,original);
+  assert(Math.abs(s.pickups[0].x+s.travel-967)<1e-8);
+});

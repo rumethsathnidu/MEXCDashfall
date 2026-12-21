@@ -6,6 +6,7 @@ const run = new Run(), names = ['SRI LANKA','PAKISTAN','BANGLADESH'];
 const images = {};
 const period = 2304;
 const STEP = 1/120;
+let skyTint,skyShade,groundFade,skyOffset,skyLight,skyPad;
 let mode = 'loading', last = 0, residue = 0, age = 0, heroX = 0, ground = 0;
 let particles = [], shake = 0, flash = 0, routeIndex = 0, lastLife = -1;
 let best = 0, audio, sound = true, punching = new Set();
@@ -118,8 +119,12 @@ function resize() {
   const portrait = window.matchMedia('(max-width:700px) and (orientation:portrait)').matches;
   const stage = screen.parentElement;
   if (portrait && (!stage.clientWidth || !stage.clientHeight)) return;
-  screen.width = portrait ? 320 : 576;
-  screen.height = portrait ? Math.round(320*stage.clientHeight/stage.clientWidth) : 256;
+  const width=portrait ? 320 : 576;
+  const height=portrait ? Math.round(320*stage.clientHeight/stage.clientWidth) : 256;
+  if(ground && screen.width===width && screen.height===height)return;
+  screen.width=width;
+  screen.height=height;
+  skyPad=undefined;
   ground = 232 + Math.round((screen.height-256)*.78);
   heroX = Math.round(screen.width * (portrait ? .23 : .205));
   ctx.imageSmoothingEnabled=false;
@@ -248,19 +253,30 @@ function world(){
   const pad=ground-232;
   if (pad>0) {
     // Extend only the sky palette into the portrait area, keeping stars round.
-    const tint=ctx.createLinearGradient(0,0,screen.width,0);
-    for(let i=0;i<=24;i++){
-      const x=(bg+screen.width*i/24)%period;
-      const delta=Math.min(x-768,1536-x);
-      const f=Math.max(0,Math.min(1,(delta+94)/195));
-      const weight=f*f*(3-2*f);
-      const rgb=[0,125-51*weight,254-16*weight].map((c,k)=>Math.round(c*(1-t)+[8,12,51][k]*t));
-      tint.addColorStop(i/24,'rgb('+rgb.join(',')+')');
+    // Reuse static gradients across frames and avoid rebuilding the menu sky.
+    if(skyPad!==pad){
+      skyShade=ctx.createLinearGradient(0,0,0,pad);
+      skyShade.addColorStop(0,'#080f4d77');skyShade.addColorStop(1,'#080f4d00');
+      groundFade=ctx.createLinearGradient(0,ground+6,0,screen.height);
+      groundFade.addColorStop(0,'#080d2400');groundFade.addColorStop(1,'#080d24e8');
+      skyPad=pad;
+      skyTint=null;
     }
-    ctx.fillStyle=tint;ctx.fillRect(0,0,screen.width,pad);
-    const top=ctx.createLinearGradient(0,0,0,pad);
-    top.addColorStop(0,'#080f4d77');top.addColorStop(1,'#080f4d00');
-    ctx.fillStyle=top;ctx.fillRect(0,0,screen.width,pad);
+    if(!skyTint || skyOffset!==bg || skyLight!==t){
+      skyOffset=bg;skyLight=t;
+      skyTint=ctx.createLinearGradient(0,0,screen.width,0);
+      for(let i=0;i<=24;i++){
+        const x=(bg+screen.width*i/24)%period;
+        const delta=Math.min(x-768,1536-x);
+        const f=Math.max(0,Math.min(1,(delta+94)/195));
+        const weight=f*f*(3-2*f);
+        const r=Math.round(8*t),g=Math.round((125-51*weight)*(1-t)+12*t);
+        const b=Math.round((254-16*weight)*(1-t)+51*t);
+        skyTint.addColorStop(i/24,`rgb(${r},${g},${b})`);
+      }
+    }
+    ctx.fillStyle=skyTint;ctx.fillRect(0,0,screen.width,pad);
+    ctx.fillStyle=skyShade;ctx.fillRect(0,0,screen.width,pad);
     if(t>.01) for(let i=1;i<=Math.floor(pad*.46);i++){
       const x=Math.floor((((Math.sin(i*12.135)*1271-bg*.43)%screen.width)+screen.width)%screen.width);
       const y=Math.floor((.5+.48*Math.sin(i*105.52))*pad);
@@ -270,6 +286,7 @@ function world(){
   }
   for (const night of [false,true]) {
     if (night && !t) break;
+    if (!night && t===1) continue;
     ctx.globalAlpha=night?t:1;
     const src=night?images.night:images.day;
     wrap(src,0,232,pad,bg);
@@ -278,9 +295,7 @@ function world(){
   }
   ctx.globalAlpha=1;
   if (pad>0 && ground+6<screen.height) {
-    const fade=ctx.createLinearGradient(0,ground+6,0,screen.height);
-    fade.addColorStop(0,'#080d2400');fade.addColorStop(1,'#080d24e8');
-    ctx.fillStyle=fade;ctx.fillRect(0,ground+6,screen.width,screen.height-ground);
+    ctx.fillStyle=groundFade;ctx.fillRect(0,ground+6,screen.width,screen.height-ground);
   }
   if(t>0 && t<1){
     const glow=Math.sin(t*Math.PI);
@@ -361,7 +376,8 @@ function effects(dt) {
     p.life-=dt;p.x+=dt*(p.vx-(p.label?0:run.speed*.53));p.h+=p.vy*dt;
     if(!p.label)p.vy-=330*dt;
   }
-  particles=particles.filter(p=>p.life>0);
+  for(let i=particles.length-1;i>=0;i--)if(particles[i].life<=0)particles.splice(i,1);
+  if(!run.events.length)return;
   const gold=['#ff9421','#ffe03f','#fffbd6'];
   for(const e of run.events) {
     const {x,h}=e;
@@ -430,11 +446,13 @@ function render() {
     coin(w-110,ground-96,0);coin(w-42,ground-96,1);
     for(let j=0;j<(w>480?4:1);j++)coin(heroX+42+j*35,ground-30,j*.7);
   }else{
-    for(const b of run.blocks)blocks(Math.round(heroX+b.x),ground-b.h,b.width/32);
-    for(const c of run.pickups)coin(heroX+c.x,ground-c.h,0);
-    for(const b of run.bonuses)bonus(b);
-    for(const m of run.mobs)enemy(m);
-    for(const b of run.balls)projectile(b);
+    // Leave room for shake, glowing sprites and the frog's extended tongue.
+    const left=-heroX-40,right=screen.width-heroX+40;
+    for(const b of run.blocks)if(b.x+b.width>left && b.x<right)blocks(Math.round(heroX+b.x),ground-b.h,b.width/32);
+    for(const c of run.pickups)if(c.x>left && c.x<right)coin(heroX+c.x,ground-c.h,0);
+    for(const b of run.bonuses)if(b.x>left && b.x<right)bonus(b);
+    for(const m of run.mobs)if(m.x>left-20 && m.x<right+m.tongue)enemy(m);
+    for(const b of run.balls)if(b.x>left && b.x<right)projectile(b);
   }
   hero(idle);
   for(const p of particles){
@@ -628,7 +646,8 @@ window.addEventListener('keydown',e=>{
   if(ranks?.open || panel.open)return;
   if(e.ctrlKey||e.altKey||e.metaKey||mode==='loading')return;
   if(bindings[e.code]||e.code==='KeyP'||e.code==='Escape'||e.code==='Enter'){
-    if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
+    if((e.code==='Enter'||e.code==='Space') && e.target.tagName==='BUTTON' &&
+       e.target.matches(':focus-visible'))return;
     e.preventDefault();if(e.repeat)return;
     if(e.code==='Escape' || e.code==='KeyP'){
       if(mode==='help'||mode==='over')home();else pause();
@@ -652,6 +671,7 @@ $('play').onclick=$('action').onclick=play;
 $('pause').onclick=pause;
 $('home').onclick=home;
 $('mixer').onclick=()=>{
+  if(mode==='loading')return;
   if(mode==='running')suspend();
   panel.showModal();
   if(mode==='title')tgBack(true);
@@ -688,6 +708,11 @@ if(window.ResizeObserver) new ResizeObserver(resize).observe(screen.parentElemen
 function tick(now) {
   const elapsed=last?Math.min(.1,(now-last)/1000):0;
   last=now;
+  if(document.hidden || panel.open || ranks?.open){
+    last=0;
+    requestAnimationFrame(tick);
+    return;
+  }
   if(guideOpen)drawDemo(elapsed);
   if(mode==='running'||mode==='title'){
     age+=elapsed;
@@ -718,10 +743,10 @@ async function start(){
   ranks?.init();
   if(isMini) {
     tg('ready');tg('expand');tg('setHeaderColor','#101831');
-    if(telegram.isVersionAtLeast('7.7'))tg('disableVerticalSwipes');
+    if(telegram.isVersionAtLeast?.('7.7'))tg('disableVerticalSwipes');
     tg('onEvent','deactivated',suspend);
     tg('onEvent','viewportChanged',resize);
-    if(telegram.isVersionAtLeast('6.1'))telegram.BackButton.onClick(()=>{
+    if(telegram.isVersionAtLeast?.('6.1'))telegram.BackButton?.onClick(()=>{
       if(panel.open)panel.close();
       else if(ranks?.open)ranks.close();
       else if(mode==='running')suspend();else home();

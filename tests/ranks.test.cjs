@@ -122,7 +122,11 @@ test('Telegram UI joins, submits and renders the verified personal rank',async t
   elements.team.value='PK';
   elements.team.onchange();
   elements.join.onclick();
+  assert.equal(elements.team.disabled,true);
+  elements.team.value='LK';
   await waitFor(()=>elements.joinPanel.hidden);
+  assert.equal((await api(1,'board')).country,'PK');
+  assert.equal(elements.team.disabled,false);
   assert(elements.joinPanel.hidden);
   ui.close();
   ui.start();
@@ -147,4 +151,33 @@ test('Worker routes the leaderboard separately from static game assets',async()=
   assert.equal((await get('/api/unknown')).status,404);
   const post=new Request('https://game.example/api/ranks',{method:'POST'});
   assert.equal((await worker.fetch(post,env)).status,503);
+});
+
+test('invalid JSON and oversized streams are rejected before database access',async()=>{
+  const {onRequest}=await import('../functions/api/ranks.js');
+  for(const [raw,status] of [['{',400],['x'.repeat(12001),413]]){
+    const request=new Request('https://game.example/api/ranks',{method:'POST',body:raw,
+      headers:{'Content-Type':'application/json'}});
+    assert.equal(request.headers.get('Content-Length'),null);
+    const response=await onRequest({request,env:{DB:{},BOT_TOKEN:'test'}});
+    assert.equal(response.status,status);
+    assert.equal(response.headers.get('Cache-Control'),'no-store');
+  }
+});
+test('rank order matches the visible board with mixed regions and exact ties',async t=>{
+  const {db,api}=await setup(t);
+  const regions=['LK','PK','BD'];
+  const add=db.prepare("INSERT INTO players(id,name,country) VALUES(?,?,?)");
+  const record=db.prepare("INSERT INTO scores VALUES('all',?,?,?,?,?)");
+  for(let i=1;i<=96;i++){
+    const region=regions[i%3];
+    add.run(String(i),'Test '+i,region);
+    record.run(String(i),region,i%5,i%4,i%2);
+  }
+  for(const country of ['',...regions]){
+    for(const id of [1,2,3,30,52,75,96]){
+      const {rows,me}=await api(id,'board',{country});
+      assert.equal(me?.rank??0,1+rows.findIndex(r=>r.mine));
+    }
+  }
 });

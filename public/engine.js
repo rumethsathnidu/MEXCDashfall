@@ -13,6 +13,17 @@ const MOVES = [
   {name:'spark',   patrol:25, range:222, tell:.4},
   {name:'roll',    patrol:22, range:173, tell:.42}
 ];
+// Most steps remove nothing. Keep array identities and collision order stable.
+function prune(items,expired) {
+  for(let i=items.length-1;i>=0;i--){
+    if(expired(items[i]))items.splice(i,1);
+  }
+}
+const expiredBlock=b=>b.x+b.width<=-260;
+const expiredBonus=b=>b.gone || b.x<=-260;
+const expiredCoin=c=>c.gone || c.x<=-260;
+const expiredEnemy=m=>m.gone || m.x<=-260;
+const expiredBall=b=>b.gone || b.x<=-260;
 class Run {
   constructor(random = Math.random) {
     this.random = random;
@@ -67,7 +78,7 @@ class Run {
   emit(type, x = 0, h = this.height) { this.events.push({type, x, h}); }
   line(x, h, count, arc = 0) {
     for (let i = 0; i < count; i++) {
-      this.pickups.push({x:x + 32*i, h:h + Math.round(arc*Math.sin(Math.PI*i/(count-1)))});
+      this.pickups.push({x:x + 32*i, h:h + Math.round(arc*Math.sin(Math.PI*i/Math.max(1,count-1)))});
     }
   }
   platform(x, h, count) { this.blocks.push({x, h, width:count*32}); }
@@ -276,10 +287,13 @@ class Run {
     const shift = this.speed*dt;
     this.travel += shift;
     this.next -= shift;
+    for (const block of this.blocks) block.x-=shift;
+    for (const coin of this.pickups) coin.x-=shift;
+    for (const bonus of this.bonuses) bonus.x-=shift;
+    for (const mob of this.mobs) mob.x-=shift;
+    for (const ball of this.balls) ball.x-=shift;
+    // next already includes this step, so spawn after moving existing objects.
     while (this.next < 900) this.section();
-    for (const arr of [this.blocks, this.pickups, this.bonuses, this.mobs, this.balls]) {
-      for (const obj of arr) obj.x -= shift;
-    }
     this.shield = Math.max(0, this.shield - dt);
     this.attack = Math.max(0, this.attack - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
@@ -323,9 +337,9 @@ class Run {
     for(const b of this.bonuses) {
       if(Math.abs(b.x)<24 && b.h>h-10 && b.h<h+56)this.collect(b);
     }
+    const attract=this.magnet>0 ? 1-Math.exp(-dt*13) : 0;
     for (const c of this.pickups) {
-      if(this.magnet>0 && Math.hypot(c.x,c.h-h-26)<143) {
-        const attract=1-Math.exp(-dt*13);
+      if(attract && c.x*c.x+(c.h-h-26)**2 < 143*143) {
         c.x*=1-attract;
         c.h+=(h+26-c.h)*attract;
       }
@@ -351,11 +365,11 @@ class Run {
         this.hurt();
       }
     }
-    this.bonuses=this.bonuses.filter(b=>!b.gone && b.x>-260);
-    this.blocks = this.blocks.filter(b=>b.x+b.width>-260);
-    this.pickups = this.pickups.filter(c=>!c.gone && c.x>-260);
-    this.mobs = this.mobs.filter(m=>!m.gone && m.x>-260);
-    this.balls = this.balls.filter(b=>!b.gone && b.x>-260);
+    prune(this.bonuses,expiredBonus);
+    prune(this.blocks,expiredBlock);
+    prune(this.pickups,expiredCoin);
+    prune(this.mobs,expiredEnemy);
+    prune(this.balls,expiredBall);
   }
 }
 if (typeof module !== 'undefined') module.exports = Run;
